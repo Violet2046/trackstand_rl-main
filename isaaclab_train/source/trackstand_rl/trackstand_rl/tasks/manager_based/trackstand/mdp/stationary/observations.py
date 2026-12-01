@@ -271,52 +271,44 @@ def _imu_state(
     return torch.nan_to_num(obs, nan=0.0, posinf=0.0, neginf=0.0)
 
 
-def _integrated_heading(env: ManagerBasedRLEnv, ang_vel_b: torch.Tensor, quat: torch.Tensor) -> torch.Tensor:
-    """Return the spawn-relative heading estimated by integrating the gyro.
+def step_heading_estimate(
+    estimate: torch.Tensor,
+    quat: torch.Tensor,
+    ang_vel_b: torch.Tensor,
+    dt: float,
+    bias: torch.Tensor | None = None,
+) -> torch.Tensor:
+    """One physics step of the gyro heading integral.
 
-    Hardware has no absolute heading sensor on this build, so the policy input has to
-    be the integral of the yaw rate exactly as the bike would compute it: the world-Z
-    component of the measured body rate, trapezoid over one policy step, starting at
-    zero on each reset. The per-episode bias residual is included, so the estimate
-    drifts like the real one instead of snapping to the simulator's ground truth.
-
-    Integration is keyed on ``common_step_counter`` so an extra observation
-    evaluation inside the same step cannot double-count a step.
+    psi_dot = (q sin(roll) + r cos(roll)) / cos(pitch) for a ZYX attitude. Taking the
+    world-Z component of omega instead leaves a roll/pitch coupling bias, and only
+    integrating once per 20 ms policy step aliases a rate that reverses every step.
     """
-    n_env = ang_vel_b.shape[0]
-    device = ang_vel_b.device
-    if not hasattr(env, "_heading_est"):
-        env._heading_est = torch.zeros(n_env, device=device)
-        env._heading_last_rate = torch.full((n_env,), float("nan"), device=device)
-        env._heading_step = torch.full((n_env,), -1, dtype=torch.long, device=device)
+    measured = ang_vel_b if bias is None else ang_vel_b + bias
+    roll, pitch, _ = math_utils.euler_xyz_from_quat(quat)
+    cos_pitch = torch.cos(pitch).clamp(min=0.2)
+    yaw_rate = (measured[:, 1] * torch.sin(roll) + measured[:, 2] * torch.cos(roll)) / cos_pitch
+    return estimate + yaw_rate * dt
 
-    episode_step = getattr(env, "episode_length_buf", None)
-    if episode_step is not None:
-        fresh = episode_step == 0
-        env._heading_est[fresh] = 0.0
-        env._heading_step[fresh] = -1
-        env._heading_last_rate[fresh] = float("nan")
 
-    measured_rate = ang_vel_b
-    if hasattr(env, "_imu_gyro_bias"):
-        measured_rate = measured_rate + env._imu_gyro_bias
-    # World-Z yaw rate: rotate the body rate into the world frame and take Z.
-    yaw_rate = math_utils.quat_apply(quat, measured_rate)[:, 2]
+def _integrated_heading(env: ManagerBasedRLEnv, ang_vel_b: torch.Tensor, quat: torch.Tensor) -> torch.Tensor:
+    """Return the spawn-relative heading the bike could actually measure.
 
-    step_dt = float(getattr(env, "step_dt", 0.02) or 0.02)
-    counter = getattr(env, "common_step_counter", None)
-    if counter is not None and not isinstance(counter, int):
-        raise TypeError("common_step_counter must be an int")
-    advance = env._heading_step != counter if counter is not None else torch.ones(n_env, dtype=torch.bool, device=device)
-    if bool(advance.any()):
-        # A reset episode reads exactly zero at its spawn instant; every later step
-        # integrates the latest rate over one policy step (rectangle rule).
-        known = advance & torch.isfinite(env._heading_last_rate)
-        env._heading_est = torch.where(known, env._heading_est + yaw_rate * step_dt, env._heading_est)
-        env._heading_last_rate = torch.where(advance, yaw_rate, env._heading_last_rate)
-        if counter is not None:
-            env._heading_step = torch.where(advance, torch.full_like(env._heading_step, counter), env._heading_step)
-    return torch.remainder(env._heading_est + math.pi, 2.0 * math.pi) - math.pi
+    Hardware has no absolute heading sensor, so the policy input is the integral of
+    the measured yaw rate. ``TrackstandRLEnvV2`` accumulates that integral at PHYSICS
+    rate inside its post-physics callback: integrating once per 20 ms policy step
+    aliases the yaw rate that a balanced policy reverses every step, and the estimate
+    then random-walks (measured 5-25 deg of error in 30 s), so the policy regulated a
+    heading it could not see. This reader only wraps the maintained estimate; the
+    fallback keeps standalone observation tests working without the env class.
+    """
+    estimate = getattr(env, "_heading_est", None)
+    if estimate is None:
+        step_dt = float(getattr(env, "step_dt", 0.02) or 0.02)
+        bias = env._imu_gyro_bias if hasattr(env, "_imu_gyro_bias") else None
+        estimate = step_heading_estimate(torch.zeros(ang_vel_b.shape[0], device=ang_vel_b.device),
+                                        quat, ang_vel_b, step_dt, bias)
+    return torch.remainder(estimate + math.pi, 2.0 * math.pi) - math.pi
 
 
 def balance_command_obs(env: ManagerBasedRLEnv) -> torch.Tensor:

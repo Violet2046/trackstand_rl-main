@@ -129,52 +129,32 @@ class TestNumericsV2(unittest.TestCase):
         torch.testing.assert_close(obs[0, 15], torch.tensor(0.0))
         self.assertEqual(tuple(self.observations.balance_imu_state_v1(env).shape), (1, 11))
 
-    def test_heading_is_gyro_integrated_once_per_step_and_resets_per_episode(self):
+    def test_physics_rate_heading_step_uses_the_euler_yaw_rate(self):
+        torch = self.torch
+        # Rolled 20 deg, level pitch: psi_dot = (q sin(roll) + r cos(roll)).
+        roll = torch.tensor([0.34906585])
+        half = roll / 2.0
+        quat = torch.stack([torch.sin(half), torch.zeros(1), torch.zeros(1), torch.cos(half)], dim=-1)
+        ang_vel_b = torch.tensor([[0.0, 0.30, 0.40]])  # q (pitch rate), r (yaw rate)
+        dt = 1.0 / 1200.0
+
+        updated = self.observations.step_heading_estimate(torch.zeros(1), quat, ang_vel_b, dt)
+
+        expected = (0.30 * torch.sin(roll) + 0.40 * torch.cos(roll)) * dt
+        torch.testing.assert_close(updated, expected, rtol=0, atol=1e-9)
+        # Zero rate leaves the estimate untouched (a still bike does not drift).
+        still = self.observations.step_heading_estimate(torch.tensor([0.7]), quat, torch.zeros(1, 3), dt)
+        torch.testing.assert_close(still, torch.tensor([0.7]))
+
+    def test_heading_channel_reads_the_env_estimate_and_wraps_it(self):
         torch = self.torch
         env, quat = self.make_observation_env()
-        asset = env.scene["robot"]
-        env.scene["robot"].data.root_pos_w = torch.zeros(1, 3)
-        env.step_dt = 0.02
-        env.episode_length_buf = torch.tensor([5])
-        env.common_step_counter = 100
-        # Body/world frame coincide: a constant 0.5 rad/s yaw rate.
-        asset.data.root_link_ang_vel_w = SimpleNamespace(torch=torch.tensor([[0.0, 0.0, 0.5]]))
+        env._heading_est = torch.tensor([0.25])
+        self.assertAlmostEqual(float(self.observations.balance_imu_state_v2(env)[0, 15]), 0.25, places=5)
+        # Beyond +-pi the channel must stay continuous instead of jumping by 2*pi.
+        env._heading_est = torch.tensor([3.3])
+        self.assertAlmostEqual(float(self.observations.balance_imu_state_v2(env)[0, 15]), 3.3 - 2.0 * 3.141592653589793, places=4)
 
-        heading = lambda: self.observations.balance_imu_state_v2(env)[0, 15]
-
-        first = heading()
-        self.assertEqual(float(first), 0.0)  # spawn instant reads exactly zero
-        self.assertAlmostEqual(float(heading()), 0.0, places=6)  # same step: no double count
-
-        env.common_step_counter = 101
-        self.assertAlmostEqual(float(heading()), 0.5 * 0.02, places=6)
-        env.common_step_counter = 102
-        self.assertAlmostEqual(float(heading()), 2 * 0.5 * 0.02, places=6)
-
-        # A new episode restarts the integral at zero even though the rate continues.
-        env.episode_length_buf = torch.tensor([0])
-        env.common_step_counter = 103
-        self.assertEqual(float(heading()), 0.0)
-        env.episode_length_buf = torch.tensor([1])
-        env.common_step_counter = 104
-        self.assertAlmostEqual(float(heading()), 0.5 * 0.02, places=6)
-
-    def test_heading_estimate_drifts_with_gyro_bias(self):
-        torch = self.torch
-        env, quat = self.make_observation_env()
-        asset = env.scene["robot"]
-        env.step_dt = 0.02
-        env.episode_length_buf = torch.tensor([3])
-        env.common_step_counter = 0
-        # Zero true rate, 0.01 rad/s of residual bias: the estimate walks away.
-        asset.data.root_link_ang_vel_w = SimpleNamespace(torch=torch.zeros(1, 3))
-        env._imu_gyro_bias = torch.tensor([[0.0, 0.0, 0.01]])
-
-        for step in range(1, 51):
-            env.common_step_counter = step
-            value = self.observations.balance_imu_state_v2(env)[0, 15]
-        # First sample only seeds the integrator; 49 steps of bias drift remain.
-        self.assertAlmostEqual(float(value), 0.01 * 0.02 * 49, places=4)
 
 
     def test_v2_observation_uses_per_environment_latency_buffer(self):
@@ -469,6 +449,9 @@ class TestNumericsV2(unittest.TestCase):
         self.assertEqual(cfgs[2].rewards.drift_gauss.weight, 2.0)
         self.assertIs(cfgs[2].rewards.yaw_band.func, self.rewards.balance_yaw_band)
         self.assertEqual(cfgs[2].rewards.yaw_band.weight, 5.0)
+        self.assertIs(cfgs[2].rewards.heading_penalty.func, self.rewards.balance_heading_penalty_quadratic)
+        self.assertEqual(cfgs[2].rewards.heading_penalty.weight, 5.0)
+        self.assertEqual(cfgs[2].rewards.heading_penalty.params, {"limit_angle": 0.5236})
         self.assertFalse(hasattr(cfgs[1].rewards, "yaw_band"))
         self.assertEqual(cfgs[1].rewards.survival.weight, 5.0)
         self.assertEqual(cfgs[1].rewards.drift_gauss.weight, 2.0)
@@ -477,6 +460,25 @@ class TestNumericsV2(unittest.TestCase):
             importlib.import_module(f"{PACKAGE}.mdp.stationary.curriculums").schedule_stationary_envelope,
         )
         self.assertIsNotNone(cfgs[2].curriculum.motor_speeds)
+
+    def test_heading_penalty_is_dense_where_the_band_tail_is_flat(self):
+        torch = self.torch
+        env, quat = self.make_observation_env()
+        env.spawn_yaw = torch.tensor([0.0])
+        env.scene["robot"].data.root_pos_w = torch.zeros(1, 3)
+
+        def penalty_for(yaw):
+            half = yaw / 2.0
+            quat[0] = torch.tensor([0., 0., torch.sin(torch.tensor(half)), torch.cos(torch.tensor(half))])
+            return float(self.rewards.balance_heading_penalty_quadratic(env))
+
+        self.assertAlmostEqual(penalty_for(0.0), 0.0, places=6)
+        self.assertAlmostEqual(penalty_for(0.2618), -0.25, places=3)  # 15 deg
+        self.assertAlmostEqual(penalty_for(0.3491), -0.4444, places=3)  # 20 deg
+        self.assertAlmostEqual(penalty_for(0.5236), -1.0, places=3)  # the reset itself
+        self.assertAlmostEqual(penalty_for(0.9), -1.0, places=3)  # clamped beyond it
+        # 20 deg costs 0.13*(5.0*0.02)=0.013 per step here, versus 0.0006 from the band.
+        self.assertLess(penalty_for(0.3491), -0.4)
 
     def test_command_lag_suppresses_a_sampling_rate_buzz(self):
         torch = self.torch

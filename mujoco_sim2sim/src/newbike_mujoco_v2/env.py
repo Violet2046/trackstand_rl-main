@@ -147,7 +147,7 @@ class BikeBalanceEnv:
         if self._dr_friction_buckets.shape != (c.DR_FRICTION_BUCKETS, 2):
             raise ValueError("Expected a shared 32 x 2 static/dynamic friction bank")
         self._gyro_bias, self._accel_bias = np.zeros(3), np.zeros(2)
-        self._heading_est, self._heading_last_rate, self._heading_step = 0.0, float('nan'), -1
+        self._heading_est = 0.0
         self._obs_delay_steps, self._obs_delay_frac, self._obs_delay_ms = 0, 0.0, 0.0
         self._obs_buffer = None
         self.dr = None
@@ -237,7 +237,7 @@ class BikeBalanceEnv:
         self._obs_delay_frac = float(delay_steps - self._obs_delay_steps)
         self._obs_delay_ms = delay_ms
         self._obs_buffer = None
-        self._heading_est, self._heading_last_rate, self._heading_step = 0.0, float('nan'), -1
+        self._heading_est = 0.0
         if self.dr is not None:
             self.dr["observation_delay_ms"] = delay_ms
             self.dr["observation_delay_steps"] = self._obs_delay_steps + self._obs_delay_frac
@@ -277,15 +277,26 @@ class BikeBalanceEnv:
         adr = self._base_qposadr
         return self.data.qpos[adr+3:adr+7]
 
-    def _integrated_heading(self, rotation, omega):
-        """Gyro-integrated spawn-relative heading; one trapezoid step per control tick."""
-        measured = omega + self._gyro_bias
-        yaw_rate = float((rotation @ measured)[2])
-        if self._step != self._heading_step:
-            if np.isfinite(self._heading_last_rate):
-                self._heading_est += yaw_rate * self.CTRL_DT
-            self._heading_last_rate = yaw_rate
-            self._heading_step = self._step
+    def _accumulate_heading(self):
+        """Integrate the yaw rate at the PHYSICS rate, as the IMU does.
+
+        psi_dot = (q sin(roll) + r cos(roll)) / cos(pitch), the ZYX attitude relation.
+        Sampling that rate once per 20 ms policy step instead aliases it badly: the
+        balanced policy reverses the body yaw rate every step, so a 50 Hz rectangle
+        rule random-walks away from the true heading (measured up to 25 deg of error
+        over 30 s) and the policy ends up regulating a heading it cannot see.
+        """
+        q = self._base_quat()
+        rotation = _rot_matrix(q)
+        omega = self.data.qvel[self._base_qveladr + 3:self._base_qveladr + 6] + self._gyro_bias
+        roll = _roll_from_quat(q)
+        gravity_b = rotation.T @ np.array([0., 0., -1.])
+        cos_pitch = max(float(np.sqrt(max(0.0, 1.0 - gravity_b[0] ** 2))), 0.2)
+        yaw_rate = float((omega[1] * np.sin(roll) + omega[2] * np.cos(roll)) / cos_pitch)
+        self._heading_est += yaw_rate * self.physics_dt
+
+    def _integrated_heading(self):
+        """The spawn-relative heading estimate, wrapped to [-pi, pi]."""
         return (self._heading_est + np.pi) % (2.0 * np.pi) - np.pi
 
     def _delay_observation(self, observation):
@@ -320,7 +331,7 @@ class BikeBalanceEnv:
         offset = 10.0 * (d.qpos[self._base_qposadr:self._base_qposadr+2] - self._spawn_pos)
         # Heading vs the post-reset heading, wrapped to [-pi, pi], from integrating the
         # GYRO (world-Z rate) exactly as the bike must: no absolute heading sensor.
-        heading = self._integrated_heading(rotation, omega)
+        heading = self._integrated_heading()
         obs = np.array([*gravity[1:3], *omega, *lin_vel[:2], *offset, steer,
                         physx_revolute_angle(d.qpos[self._rear_qadr]),
                         d.qvel[self._steer_dof], d.qvel[self._rear_dof], np.sin(steer), np.cos(steer),
@@ -373,6 +384,7 @@ class BikeBalanceEnv:
             self.physics_drive_velocity_rad_s[sub] = d.qvel[self._rear_dof]
             self.physics_drive_error_rad_s[sub] = error
             mujoco.mj_step(m, d)
+            self._accumulate_heading()
             self.physics_torques[sub] = d.actuator_force[self._acts]
             self.physics_drive_integral_nm[sub] = self.integral.torque_nm
             # MuJoCo hinge qpos is already cumulative. Direct physics-step

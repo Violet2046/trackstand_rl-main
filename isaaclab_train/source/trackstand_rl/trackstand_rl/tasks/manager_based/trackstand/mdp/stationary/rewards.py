@@ -196,6 +196,30 @@ def balance_yaw_band(
     return 1.0 - tail_slope * excess
 
 
+def balance_heading_penalty_quadratic(
+    env: ManagerBasedRLEnv,
+    limit_angle: float = 0.5236,  # rad, the yaw_deviation reset
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Dense ``-(|heading - spawn| / limit)^2`` cost, 0 upright and -1 at the reset.
+
+    ``balance_yaw_band`` is a plateau with a shallow linear tail: at 20 deg of heading
+    error it pays 0.918 of a 5.0-weight term, i.e. 0.0006 per step of gradient, which
+    is 170x weaker than the 0.1/step survival bonus. The policy therefore tolerates a
+    slow heading walk and only notices the 30 deg cliff when it arrives -- exactly the
+    MuJoCo failure mode (26 of 71 episodes died on yaw). Quadratic growth puts a real
+    cost where the walk happens (~0.025/step at 15 deg, 0.044 at 20 deg) while a
+    trackstand's few degrees of heading micro-motion stay almost free.
+    """
+    if limit_angle <= 0.0:
+        raise ValueError("limit_angle must be positive")
+    asset = env.scene[asset_cfg.name]
+    yaw = math_utils.euler_xyz_from_quat(asset.data.root_quat_w.torch)[2]
+    rel = torch.atan2(torch.sin(yaw - env.spawn_yaw), torch.cos(yaw - env.spawn_yaw))
+    finite_rel = torch.where(torch.isfinite(rel), rel, torch.full_like(rel, limit_angle))
+    return -(finite_rel.abs() / limit_angle).clamp(max=1.0) ** 2
+
+
 def balance_wheel_net_angle_band(
     env: ManagerBasedRLEnv,
     band: float = 1.0,  # rad of free NET wheel rotation since reset

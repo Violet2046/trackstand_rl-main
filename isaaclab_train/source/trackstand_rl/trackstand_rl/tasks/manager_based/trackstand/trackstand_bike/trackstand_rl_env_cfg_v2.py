@@ -32,6 +32,7 @@ from ..mdp.stationary.observations import balance_imu_state_v2
 from ..mdp.stationary.rewards import (
     balance_action_rate_penalty_norm,
     balance_fast_steer_time_penalty,
+    balance_heading_penalty_quadratic,
     balance_linear_velocity_penalty,
     balance_roll_shaping,
     balance_survival_reward_binary,
@@ -147,6 +148,11 @@ class TrackstandRLRewardsCfgV2(TrackstandRLRewardsCfgV1):
         params={"sigma": 0.25},
     )
     yaw_band = RewardTermCfg(func=balance_yaw_band, weight=5.0, params={"band": 0.1})
+    # The band's linear tail is far too weak where the failure happens: see
+    # balance_heading_penalty_quadratic. Full weight at the 30 deg reset.
+    heading_penalty = RewardTermCfg(
+        func=balance_heading_penalty_quadratic, weight=5.0, params={"limit_angle": 0.5236}
+    )
     yaw_rate_penalty = RewardTermCfg(func=balance_yaw_rate_penalty, weight=2.0)
     linear_velocity_penalty = RewardTermCfg(func=balance_linear_velocity_penalty, weight=5.0)
     displacement_penalty = RewardTermCfg(

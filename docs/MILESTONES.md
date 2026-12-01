@@ -61,3 +61,22 @@ first-order lag on the wheel-speed command (Isaac action term and MuJoCo mirror)
   learned in Isaac over-rotates. Verified separately that the heading channel's sign
   and frame match the Isaac contract, so this is plant fidelity, not a contract bug.
 
+## 2026-12-01 (final) — heading integrated at physics rate: MuJoCo above 90%
+
+The yaw deaths were not plant physics. Measuring the heading the policy observes
+against the simulator's own heading showed 5-34 deg of divergence, sometimes with the
+opposite sign: the integral ran once per 20 ms policy step on a yaw rate that the
+balanced policy reverses every step, so it aliased and random-walked. Integrated at the
+1200 Hz physics rate instead (`POST_PHYSICS_STEP` callback in `TrackstandRLEnvV2`, the
+same hook as the net wheel angle), the estimate tracks truth to 0.01-0.55 deg.
+
+| checkpoint | Isaac timeout | Isaac roll RMS | MuJoCo timeout | MuJoCo mean |
+| --- | --- | --- | --- | --- |
+| `obs15_yaw2/model_15247` | 100% | 1.49 deg | 64.6% | 25.38 s |
+| **`obs15_hirate2/model_16246`** | **100%** | **1.73 deg** | **91.4% pooled** | **28.44 s** |
+
+MuJoCo per seed (64 episodes each): 96.9% / 87.5% / 95.3% / 84.6% for seeds
+42 / 7 / 3 / 123; pooled 234 of 256 episodes, dominant remaining failure is falling
+(16) rather than heading (7). Full change list: `docs/CHANGES_2026-12-01.md`.
+
+

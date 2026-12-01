@@ -31,7 +31,10 @@ STEER_KP, STEER_KD = 10.0, 0.2
 DRIVE_KP, DRIVE_KD = 0.0, 0.30  # Position Kp=0; velocity P=0.30 N m s/rad.
 DRIVE_INTEGRAL_GAIN = 3.3  # N m/rad of integrated velocity error.
 DRIVE_INTEGRAL_RATE_HZ = 200.0
-WHEEL_ANGLE_GAIN_PER_S = 0.0  # Outer position servo on accumulated wheel angle; see SUMMARY (0 is best measured).
+WHEEL_ANGLE_GAIN_PER_S = 0.0
+# First-order lag on the commanded wheel speed; kills the 24.9 Hz command buzz
+# that the Isaac policy used before this contract change.
+DRIVE_COMMAND_TAU_S = 0.05  # Outer position servo on accumulated wheel angle; see SUMMARY (0 is best measured).
 STEER_FRICTION = 0.046036056104
 STEER_VISCOUS_FRICTION = 0.000910713492
 DRIVE_FRICTION = 0.106

@@ -38,3 +38,26 @@ The solved policy still balances partly by buzzing the wheel-speed command at th
 of the same policy reaches only 30.1% timeout against Isaac's 100%, with `yaw_deviation`
 dominating. Treat the MuJoCo number, not the 100%, as the transfer estimate until the
 smoothed policy is retrained and re-evaluated.
+
+## 2026-12-01 (later) — 50 ms command lag: chatter removed, transfer doubles
+
+`obs15_smooth/model_14248` is `model_13249` retrained 1000 iterations with the 50 ms
+first-order lag on the wheel-speed command (Isaac action term and MuJoCo mirror).
+
+| policy | Isaac timeout | Isaac mean | drive speed mean/max | roll RMS | MuJoCo timeout | MuJoCo mean |
+| --- | --- | --- | --- | --- | --- | --- |
+| `model_13249` | 100.0% | 30.00 s | 8.17 / 61.60 rad/s | 1.76 deg | 30.1% | 16.27 s |
+| **`model_14248`** | **96.9%** | **29.96 s** | **3.57 / 30.35 rad/s** | 1.93 deg | **54.9%** | **22.54 s** |
+
+- The buzz is gone in effect: mean |wheel speed| fell from 8.4 to 1.5 rad/s, and the
+  bike now holds a real lean (mean |roll| 14.5 deg in the MuJoCo trace) instead of
+  vibrating around vertical. The visible handlebar/rear-wheel twitch is gone.
+- Isaac pays 3.1 points of timeout for it (96.9% vs 100%), still above the 90% bar;
+  min episode length is 1429 steps (28.6 s).
+- MuJoCo transfer almost doubles (30.1% -> 54.9%), which confirms the buzz was a
+  solver artifact rather than transferable control.
+- Remaining sim2sim gap is `yaw_deviation` (26 of 71 MuJoCo episodes): the MuJoCo tire
+  and contact model lets the bike yaw further than PhysX does, so the heading loop
+  learned in Isaac over-rotates. Verified separately that the heading channel's sign
+  and frame match the Isaac contract, so this is plant fidelity, not a contract bug.
+

@@ -347,9 +347,14 @@ class BikeBalanceEnv:
         # Mirror Isaac's outer wheel-angle servo: the inner velocity loop only holds
         # the commanded speed, and the policy keeps a small forward bias that would
         # otherwise integrate into translation.
-        self._drive_cmd = float(np.clip(
+        requested = float(np.clip(
             action[1]*np.float32(c.DRIVE_SCALE) - c.WHEEL_ANGLE_GAIN_PER_S*self.wheel_net_angle,
             -c.DRIVE_SPEED_LIMIT, c.DRIVE_SPEED_LIMIT))
+        # Same 50 ms first-order lag the Isaac action term applies: the policy is
+        # trained with it, and the pre-smoothing policy used the missing lag to buzz
+        # the wheel at half the sampling rate.
+        alpha = self.CTRL_DT / (c.DRIVE_COMMAND_TAU_S + self.CTRL_DT)
+        self._drive_cmd += alpha * (requested - self._drive_cmd)
         d, m = self.data, self.model
         for sub in range(self.decimation):
             error = self._drive_cmd - d.qvel[self._rear_dof]

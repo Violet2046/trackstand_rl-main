@@ -116,7 +116,7 @@ class V2EnvironmentTests(unittest.TestCase):
 
     def test_velocity_scale_and_post_pi_effort_clip(self):
         env = first_env()
-        with patch("newbike_mujoco_v2.env.mujoco.mj_step"):
+        with patch("newbike_mujoco_v2.env.mujoco.mj_step"), patch.object(c, "DRIVE_COMMAND_TAU_S", 0.):
             env.step([0., 2.])
             self.assertEqual(env._drive_cmd, float(np.float32(61.6)))
             self.assertTrue(np.all(env.physics_computed_torques[:, 1] > 6.28))
@@ -132,7 +132,7 @@ class V2EnvironmentTests(unittest.TestCase):
         np.testing.assert_array_equal(env.kp, [10., 0.])
         np.testing.assert_array_equal(env.kd, [.2, .3])
         env.data.qvel[env._rear_dof] = 1.
-        with patch("newbike_mujoco_v2.env.mujoco.mj_step"):
+        with patch("newbike_mujoco_v2.env.mujoco.mj_step"), patch.object(c, "DRIVE_COMMAND_TAU_S", 0.):
             env.step([0., 1. / c.DRIVE_SCALE])
         self.assertLess(abs(env.applied_torque[1]), 1e-6)
 
@@ -152,6 +152,15 @@ class V2EnvironmentTests(unittest.TestCase):
         np.testing.assert_array_equal(
             obs, [0., -1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0.]
         )
+
+    def test_drive_command_follows_the_configured_first_order_lag(self):
+        env = first_env()
+        env._drive_cmd = 0.0
+        # One 20 ms step at tau = 50 ms reaches 0.2857 of a full-scale request.
+        env.step([0., 1.])
+        expected = c.CONTROL_DT / (c.DRIVE_COMMAND_TAU_S + c.CONTROL_DT)
+        self.assertAlmostEqual(env._drive_cmd, expected * c.DRIVE_SPEED_LIMIT, delta=1e-5)
+        self.assertLess(abs(env._drive_cmd), 0.35 * c.DRIVE_SPEED_LIMIT)
 
     def test_same_step_wheel_net_crossing_from_position_not_endpoint_velocity(self):
         env = first_env()

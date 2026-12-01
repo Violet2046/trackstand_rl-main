@@ -1,0 +1,48 @@
+{
+  "task_id": "engine_consistency_campaign_20261108",
+  "iteration_id": "deferred-followup-proposal",
+  "role": "implementer",
+  "status": "proposal_only_not_implemented",
+  "source_sha256": {
+    "mujoco_sim2sim/src/newbike_mujoco_v2/env.py": "3cbbd6d33496026e4f29e7895a0151a5dec551d92525683653b6b21071533b12",
+    "mujoco_sim2sim/src/newbike_mujoco_v2/control.py": "6e3affa1e2865a4d886751593515810d51eeea10dd4f681d4cdffd493bfb6a5c",
+    "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/mdp/stationary/actions.py": "d27d662058f6e0d8d240db04b884ef932ef5d7d82ae3ad63d36270f987d879f9",
+    "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/mdp/stationary/velocity_pi.py": "695890403bc4a483297782f6b84f535d69a1af5e49e5ddb76c2542a5aac3a1e6",
+    "isaaclab_train/reports/20261108_engine_consistency/probe_64x1/verified_runtime_properties.json": "0b57cb213bba413141c1f8a5b8a8a512d313183004e22a05745cf611fb275b11"
+  },
+  "completed_helpers_not_blocked": {
+    "iteration3_inertia": "frozenccfa0d0d...; independent implementation audit passed; interpretation gate independent",
+    "iteration4_pgs_tau": "frozen98b9fc7...; CPU tests passed and independent static/reset audit passed"
+  },
+  "float32_controller_proposal": {
+    "suggested_case_name": "controller_float32",
+    "registration_status": "not registered or implemented; root asked for a proposal only",
+    "new_only_files": "A new precision_profiles.py and focused test file; do not change frozen profiles, inertia or interaction modules.",
+    "boundary": "MuJoCo MjModel/MjData remain float64; existing observation and policy inference paths remain unchanged. Only motor-controller/held-target arithmetic and internal integral/target memory are float32.",
+    "arithmetic": [
+      "50Hz steering scale/clip/slew/held target and rear velocity target use explicitfloat32 operations.",
+      "1200Hz state read casts position/velocity tofloat32 for controller arithmetic only; steering P/D and rear velocity P computed in float32, preserving signs, order andNm limits. Assign resultingtorques to unchanged float64 MuJoCo ctrl buffer.",
+      "200Hz trapezoidal rearI memory, previouserror,clamp/antiwindup comparisons and correction usefloat32, preserving first-sample priming, rejected-increment previous-error update, and reset semantics.",
+      "Do not round physics qpos/qvel, DR masses/CoM, inertias/contact/solver or joint speed projection. No claim that fullMuJoCo physics or GPU execution matchesPhysX precision."
+    ],
+    "implementation_risk": "Native step computes controller inline; isolated extension must copy the current method with sourcehash and independently audit every non-controller statement or use a narrowly scoped refactor only if root later assigns production changes. Do not monkeypatch global NumPy dtype behavior.",
+    "pre_evaluation_checks": [
+      "Baseline extension bit-identical to native.",
+      "Known scalar sequences match source-grounded CPU torchfloat32 equivalents for steering target slew and rearI/P/D, including sign changes, clamping, antiwindup, firstsample/reset.",
+      "Modelarrays/options/DR/resetRNG/bank/pose/observations unchanged before first torque calculation; actual physics state staysfloat64 and only controller arithmetic/inputcasts change.",
+      "Clocks50/200/1200Hz,limits,ordering,finitecoupledsmoke and explicit perstep computed/appliedtorque dtype records; inspector audit before analyst runs."
+    ]
+  },
+  "body_angular_damping": {
+    "status": "deferred_not_implemented",
+    "observed": "Only USD schema fallback angularDamping0.05000000074505806,linear0 for root; native articulation body-damping getters unavailable in recorded verified_runtime_properties. This does not identify actual per-body runtime damping or its integration/torque law.",
+    "local_source_check": "rg --files /home/lmbike/isaacsim/_build/linux-x86_64/release filtered for PxRigidBody.h/Dy*Articulation/Sc*Body/damping found no matching source file; no PhysX torque law established from installed evidence examined.",
+    "required_before_implementation": [
+      "Verify exact PhysX articulation body angular damping law, units, frame, inertia weighting, clamp/integration and solver-order semantics from matching source/runtime evidence.",
+      "Verify runtime coefficient/bodycoverage rather than substituting schema default as measured internal value.",
+      "If evidence establishes body torque, implement world/body force with correct current full inertia and articulated coupling, preserve external forces, and audit a torque/energy fixture before policy comparison."
+    ],
+    "forbidden_substitution": "Do not set joint dof_damping=0.05 or apply arbitrary poststep angularvelocity scaling and call it PhysX body angular damping."
+  },
+  "resources": "No additionalGPU,hardware,ROS,training or policyrollout launched. Root alone registers/schedules follow-up."
+}

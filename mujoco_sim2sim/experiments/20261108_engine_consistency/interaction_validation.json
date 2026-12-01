@@ -1,0 +1,1185 @@
+{
+  "profiles": {
+    "baseline": {
+      "42": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "model_changed_arrays": [],
+        "option_changed_fields": [],
+        "unchanged_contact_ratio": 1.5,
+        "smoke_policy_steps_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "effective": {
+              "solver": 2,
+              "geom_solref": [
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "effective": {
+              "solver": 2,
+              "geom_solref": [
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          }
+        ]
+      },
+      "142": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "model_changed_arrays": [],
+        "option_changed_fields": [],
+        "unchanged_contact_ratio": 1.5,
+        "smoke_policy_steps_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "effective": {
+              "solver": 2,
+              "geom_solref": [
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "effective": {
+              "solver": 2,
+              "geom_solref": [
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          }
+        ]
+      },
+      "242": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "model_changed_arrays": [],
+        "option_changed_fields": [],
+        "unchanged_contact_ratio": 1.5,
+        "smoke_policy_steps_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "effective": {
+              "solver": 2,
+              "geom_solref": [
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "effective": {
+              "solver": 2,
+              "geom_solref": [
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          }
+        ]
+      },
+      "342": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "model_changed_arrays": [],
+        "option_changed_fields": [],
+        "unchanged_contact_ratio": 1.5,
+        "smoke_policy_steps_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "effective": {
+              "solver": 2,
+              "geom_solref": [
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "effective": {
+              "solver": 2,
+              "geom_solref": [
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ],
+                [
+                  0.005,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          }
+        ]
+      }
+    },
+    "solver_pgs_contact_tau_020": {
+      "42": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "model_changed_arrays": [
+          "geom_solref[:,0]"
+        ],
+        "option_changed_fields": [
+          "solver"
+        ],
+        "unchanged_contact_ratio": 1.5,
+        "smoke_policy_steps_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "solver_pgs_contact_tau_020",
+            "declared_intervention": {
+              "intervention": "PGS solver and geom contact time constant together",
+              "solver": "PGS",
+              "geom_solref_time_constant_s": 0.02,
+              "unchanged_geom_solref_ratio": 1.5,
+              "scope": "prospectively selected interaction; no inertia intervention"
+            },
+            "effective": {
+              "solver": 0,
+              "geom_solref": [
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "solver_pgs_contact_tau_020",
+            "declared_intervention": {
+              "intervention": "PGS solver and geom contact time constant together",
+              "solver": "PGS",
+              "geom_solref_time_constant_s": 0.02,
+              "unchanged_geom_solref_ratio": 1.5,
+              "scope": "prospectively selected interaction; no inertia intervention"
+            },
+            "effective": {
+              "solver": 0,
+              "geom_solref": [
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          }
+        ]
+      },
+      "142": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "model_changed_arrays": [
+          "geom_solref[:,0]"
+        ],
+        "option_changed_fields": [
+          "solver"
+        ],
+        "unchanged_contact_ratio": 1.5,
+        "smoke_policy_steps_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "solver_pgs_contact_tau_020",
+            "declared_intervention": {
+              "intervention": "PGS solver and geom contact time constant together",
+              "solver": "PGS",
+              "geom_solref_time_constant_s": 0.02,
+              "unchanged_geom_solref_ratio": 1.5,
+              "scope": "prospectively selected interaction; no inertia intervention"
+            },
+            "effective": {
+              "solver": 0,
+              "geom_solref": [
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "solver_pgs_contact_tau_020",
+            "declared_intervention": {
+              "intervention": "PGS solver and geom contact time constant together",
+              "solver": "PGS",
+              "geom_solref_time_constant_s": 0.02,
+              "unchanged_geom_solref_ratio": 1.5,
+              "scope": "prospectively selected interaction; no inertia intervention"
+            },
+            "effective": {
+              "solver": 0,
+              "geom_solref": [
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          }
+        ]
+      },
+      "242": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "model_changed_arrays": [
+          "geom_solref[:,0]"
+        ],
+        "option_changed_fields": [
+          "solver"
+        ],
+        "unchanged_contact_ratio": 1.5,
+        "smoke_policy_steps_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "solver_pgs_contact_tau_020",
+            "declared_intervention": {
+              "intervention": "PGS solver and geom contact time constant together",
+              "solver": "PGS",
+              "geom_solref_time_constant_s": 0.02,
+              "unchanged_geom_solref_ratio": 1.5,
+              "scope": "prospectively selected interaction; no inertia intervention"
+            },
+            "effective": {
+              "solver": 0,
+              "geom_solref": [
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "solver_pgs_contact_tau_020",
+            "declared_intervention": {
+              "intervention": "PGS solver and geom contact time constant together",
+              "solver": "PGS",
+              "geom_solref_time_constant_s": 0.02,
+              "unchanged_geom_solref_ratio": 1.5,
+              "scope": "prospectively selected interaction; no inertia intervention"
+            },
+            "effective": {
+              "solver": 0,
+              "geom_solref": [
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          }
+        ]
+      },
+      "342": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "model_changed_arrays": [
+          "geom_solref[:,0]"
+        ],
+        "option_changed_fields": [
+          "solver"
+        ],
+        "unchanged_contact_ratio": 1.5,
+        "smoke_policy_steps_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "solver_pgs_contact_tau_020",
+            "declared_intervention": {
+              "intervention": "PGS solver and geom contact time constant together",
+              "solver": "PGS",
+              "geom_solref_time_constant_s": 0.02,
+              "unchanged_geom_solref_ratio": 1.5,
+              "scope": "prospectively selected interaction; no inertia intervention"
+            },
+            "effective": {
+              "solver": 0,
+              "geom_solref": [
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "solver_pgs_contact_tau_020",
+            "declared_intervention": {
+              "intervention": "PGS solver and geom contact time constant together",
+              "solver": "PGS",
+              "geom_solref_time_constant_s": 0.02,
+              "unchanged_geom_solref_ratio": 1.5,
+              "scope": "prospectively selected interaction; no inertia intervention"
+            },
+            "effective": {
+              "solver": 0,
+              "geom_solref": [
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ],
+                [
+                  0.02,
+                  1.5
+                ]
+              ],
+              "physics_dt_s": 0.0008333333333333334,
+              "policy_dt_s": 0.02,
+              "integral_dt_s": 0.005,
+              "policy_decimation": 24,
+              "integral_decimation": 6,
+              "velocity_limit_mode": "project"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "completed": true,
+  "baseline_identity": "2env x4policy steps bit-identical to unpatched",
+  "protected_files_checked": 185,
+  "tests_run": 3,
+  "failures": 0,
+  "errors": 0,
+  "seeds": [
+    42,
+    142,
+    242,
+    342
+  ],
+  "helper_sha256": "98b9fc7b1116714510a52b6b459baeafec25799e66a086813c11eeadce00c1e1",
+  "test_sha256": "2cb275808a23b67afec6b82c326517583192194089b5b48bca9e9ce7a3ef982a",
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "mujoco": "3.12.0",
+  "numpy": "2.2.6"
+}

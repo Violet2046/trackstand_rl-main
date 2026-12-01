@@ -1,0 +1,155 @@
+{
+  "task_id": "engine_consistency_campaign_20261108",
+  "role": "implementer",
+  "mode": "iterative",
+  "task_status": "completed",
+  "coordinator": "/root",
+  "summarizer": "/root/engine_summary",
+  "source_head": "510c96b98fe68c06a3fa5a5b89fd3831d0f591a3",
+  "owned_path": "mujoco_sim2sim/experiments/20261108_engine_consistency/ NEW files only",
+  "resource_scope": "CPU-only, single BLAS/OMP/MKL thread; no policy inference/training/GPU/ROS/hardware",
+  "no_production_changes": true,
+  "global_loop_authority": "root only",
+  "iteration_id": "iteration3",
+  "candidate": "independent isaac_nominal_inertia and isaac_runtime_inertia substitutions",
+  "artifacts": {
+    "runtime_inertia.py": "ccfa0d0dd2b119c7a62a4201fbd2c3eaf602e1fda3e39d2360725268634801f8",
+    "runtime_inertia_inputs.json": "6a5b4105ffc8596ab470bb23c68780b3c34bc232a8da033c705f65437a1388c7",
+    "test_runtime_inertia.py": "805759ddbad7a22f438c87b4079102db1f88043369ebba97a3ed64e32d671ece",
+    "runtime_inertia_protected_manifest.json": "1f9fa36f365dfa9de47927aa8bd7ae0265916ee787210b8e0f305a2c9320e1b5",
+    "runtime_inertia_validation.json": "896e8ceb02b622f34a77aacbe1257af3f36e58480abf83aeead47eb23c2008d7"
+  },
+  "changes": [
+    "Added new runtime_inertia.py API PROFILES baseline/isaac_nominal_inertia/isaac_runtime_inertia and patched_v2_environment(profile) yielding per-env effective inertial configuration records; frozen original profiles.py untouched.",
+    "Nominal case uses captured before_reset full COM body-prim tensor; runtime case uses64-environment postDR tensor / actual mass ratio mean. Sources and finite float32 dispersion frozen separately in runtime_inertia_inputs.json.",
+    "Uses independently audited zero-pose CAD and composed USD rigid-body-prim rotations, I_CAD=R_CU sym(I_USD) R_CU.T. Does not reapply get_coms principal-axis quaternion. Native runtime settled link transforms are not used as zero pose.",
+    "Eigendecomposes full symmetric tensor, checks positive moments/triangle inequality, canonicalizes eigenvector signs and enforces determinant+1, stores principal moments and wxyz quaternion. Updates mj_setConst inertia-derived caches and refresh_dr_nominal before any native DR draw.",
+    "Retains original masses, CoMs, native mass/CoM/material draws, joints, geometry, observations/actions/controller/clocks. Records each reset inertia assignment and labels usage unknown to avoid counting native post-quota reset as a used episode."
+  ],
+  "criterion_results": [
+    {
+      "id": "C2",
+      "requirement": "Audited frame/full-tensor conversion; retain non-inertia contract and pair DR/reset draws and state.",
+      "status": "pass",
+      "observed": "All3 profiles x4seeds42/142/242/342 x2env x3resets =72paired resets: qpos/qvel/observations/nativeDR/RNG exact; all compiled model ndarrays/public scalars/options exact except body_inertia/body_iquat and derived actuator_acc0/body_invweight0/dof_M0/dof_invweight0. Mass/CoM/controller/banks/scales/limits/clocks unchanged.185protected hashes unchanged.",
+      "units": "kg m^2; physics/PD1200Hz, integral200Hz, policy/targets50Hz",
+      "evidence": [
+        "runtime_inertia_validation.json",
+        "runtime_inertia_inputs.json",
+        "runtime_inertia_protected_manifest.json"
+      ]
+    },
+    {
+      "id": "C3-helper",
+      "requirement": "Full tensors reconstruct after native mass draws across seeds/resets; finite coupled smoke, baseline identity and patch lifetime.",
+      "status": "pass",
+      "observed": "6tests pass9.802s; both treatments common-frame reconstruction max4.5102810375396984e-17kg m^2 over constructor/reset checks.192prescribed-action policy intervals/4608physicssteps finite with torque bounds and zero MuJoCo warnings. Separate2env x4policy-step baseline bit-identical. Proper eigenbasis, invalid tensors/profile/clock guards, caller-model preservation, normal/exception patch restoration pass.",
+      "units": "192policy intervals;72paired reset/env comparisons;4.5102810375396984e-17kg m^2",
+      "evidence": [
+        "test_runtime_inertia.py",
+        "runtime_inertia_validation.json"
+      ]
+    },
+    {
+      "id": "C3-policy-screen",
+      "requirement": "Coordinator-registered64-episode policy comparisons on seed42/142/242/342.",
+      "status": "not_run",
+      "observed": "Not run by implementer; analyst owns measured policy outcomes.",
+      "units": "episodes",
+      "evidence": []
+    },
+    {
+      "id": "C4-runtime-input-interpretation",
+      "requirement": "Distinguish measured observer-probe tensor from original-training runtime law.",
+      "status": "unknown",
+      "observed": "Potential pre-event observer-induced lazy COM-cache population is under independent Isaac/inspector minimal-control audit. Helper is mathematically correct for recorded inputs; this does not establish those inputs as original-training behavior.",
+      "evidence": [
+        "probe_64x1/provenance.json",
+        "audit/inertia_normalized_constancy.json"
+      ],
+      "units": "full COM tensors in kg m^2"
+    }
+  ],
+  "validation": {
+    "cwd": "/home/lmbike/trackstand_rl/mujoco_sim2sim",
+    "command": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 experiments/20261108_engine_consistency/test_runtime_inertia.py -v",
+    "exit_code": 0,
+    "tests": 6,
+    "failures": 0,
+    "errors": 0,
+    "elapsed_s": 9.802,
+    "environment": {
+      "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+      "executable": "/usr/bin/python3",
+      "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+      "mujoco": "3.12.0",
+      "numpy": "2.2.6"
+    },
+    "additional_checks": [
+      "python3 -m py_compile runtime_inertia.py test_runtime_inertia.py interaction_profiles.py test_interaction_profiles.py (full experiment paths), exit0",
+      "git diff --check, exit0"
+    ],
+    "development_failures_resolved": [
+      "Initial test incorrectly compared private native model _address pointers (12subtest failures,3.713s); scientific comparisons now exclude private pointer scalars while all ndarrays and public scalar fields remain checked.",
+      "Next run exposed JSON recursion missing for per-body list records (12subtest serialization errors,9.762s); fixed helper _serial to recurse tuples/lists, then all6tests passed. No physical behavior or acceptance condition was tuned."
+    ]
+  },
+  "measurement_uncertainty": [
+    {
+      "body": "base_link",
+      "native_samples": 64,
+      "max_abs_deviation_from_runtime_mean_kg_m2": 4.613682623444415e-09,
+      "mean_symmetrization_max_abs_kg_m2": 1.493139813180111e-11
+    },
+    {
+      "body": "rear_wheel_link_1",
+      "native_samples": 64,
+      "max_abs_deviation_from_runtime_mean_kg_m2": 5.6932884947256956e-11,
+      "mean_symmetrization_max_abs_kg_m2": 1.4714066824770416e-14
+    },
+    {
+      "body": "steering_link_1",
+      "native_samples": 64,
+      "max_abs_deviation_from_runtime_mean_kg_m2": 4.3406163185251076e-11,
+      "mean_symmetrization_max_abs_kg_m2": 1.4639033258170842e-15
+    },
+    {
+      "body": "front_wheel_link_1",
+      "native_samples": 64,
+      "max_abs_deviation_from_runtime_mean_kg_m2": 1.357177788121472e-10,
+      "mean_symmetrization_max_abs_kg_m2": 7.451493230090485e-13
+    }
+  ],
+  "observer_identity": {
+    "recorded_source_revision": "510c96b98fe68c06a3fa5a5b89fd3831d0f591a3",
+    "recorded_capture_wrapper_sha256": "759fcfc0c843f743a71dfcd76c25c747547a00a341b5e3ece1cf4f14dff6a392",
+    "provenance_path": "isaaclab_train/reports/20261108_engine_consistency/probe_64x1/provenance.json",
+    "provenance_sha256": "a9fcd8b78bac8f59329e3ff75e3070dbfc95766fff57ca46a668a694e7596bcd",
+    "current_wrapper_is_not_recorded_probe_wrapper": true,
+    "raw_source_hashes": {
+      "isaaclab_train/reports/20261108_engine_consistency/probe_64x1/before_reset.json": "5d83629bae14bcebce3bc254b66ea1b3397596e4de7e616ba26284faf0a1eb36",
+      "isaaclab_train/reports/20261108_engine_consistency/probe_64x1/after_reset.json": "0100f27d72ae5147a949df7ba94e8c7474ab279a51d22b732b66323d3ae5c5b3",
+      "mujoco_sim2sim/reports/20261108_engine_consistency/audit/inertia_normalized_constancy.json": "c429d57644e91f6cdad982324a8e1c3c2a904f61a8719797a221f5ff4591a36c",
+      "mujoco_sim2sim/models/trackstand_rl_0916_bike/trackstand_rl_0916.xml": "6f839f2c214da9b743cbd310a72d13ed98d383e8ac4c1d1be609eb89cb003476",
+      "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/assets/payloads/base.usda": "9aefaef696f68b12c68c89f700dea57a59032d970186ce668ebc0842bd5dc8e1",
+      "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/assets/payloads/robot.usda": "50f4b9557345007dcb4b59442235128cfa62b549e554bc010c905435840f3457",
+      "mujoco_sim2sim/reports/20261108_engine_consistency/audit/inertia_frame_mapping.json": "b94a83ca5d8d0a35d7d5e9f4831e052c05903e9470abeeaa6a32aebe6719d07d",
+      "mujoco_sim2sim/reports/20261108_engine_consistency/audit/usd_zero_pose_frames.json": "d8f8e625e6247a2d4c3e13d0faccee3a05bd66b30f54563cb7a11dce36fa5615",
+      "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/assets/trackstand_rl.usda": "c90d7395f9582331e0d203622d2f60b48eccf467e57c10d0893f16ffb62481df"
+    }
+  },
+  "independent_audit": {
+    "agent": "/root/engine_audit",
+    "path": "mujoco_sim2sim/reports/20261108_engine_consistency/audit/inertia_interaction_isolation_audit.json",
+    "received_result": "PASS same frozenhelper ccfa0d0d.../inputs6a5b4105...,4seed x2env x2reset,expected6arrays,common-frame residual<=4.51e-17kgm^2; mathematical correctness for measuredprobe inputs only"
+  },
+  "limitations": [
+    "Both substitutions are sensitivity cases; large nominal full-tensor orientation differences are not a rounding correction or an identified bug fix.",
+    "Runtime target comes from one instrumented64-env seed42 reset. Observer noninterference/original-training relevance remains unknown pending minimal-control audit.",
+    "Existing CAD rear CoM differs from USD by6.63e-5m; retained as required for inertia-only comparisons, not silently corrected.",
+    "Finite smoke is not survival/transfer/hardware measurement. Same NumPy seed does not pair PhysX/Torch RNG.",
+    "Process-local patches require sequential isolated evaluator processes. Config reset assignments include possibly unused post-quota reset; analyst must correlate actual episode usage.",
+    "No frozen files, production sources/assets, old reports, checkpoints or ledgers were edited."
+  ],
+  "next_action": "Root resolves runtime observer-cache interpretation and schedules separately audited nominal/runtime policy cases. Do not interpret runtime target as original-training law without independent control evidence. No combined case selected."
+}

@@ -1,0 +1,86 @@
+{
+  "task_id": "engine_consistency_campaign_20261108",
+  "role": "implementer",
+  "mode": "iterative",
+  "task_status": "completed",
+  "coordinator": "/root",
+  "summarizer": "/root/engine_summary",
+  "source_head": "510c96b98fe68c06a3fa5a5b89fd3831d0f591a3",
+  "owned_path": "mujoco_sim2sim/experiments/20261108_engine_consistency/ NEW files only",
+  "resource_scope": "CPU-only, single BLAS/OMP/MKL thread; no policy inference/training/GPU/ROS/hardware",
+  "no_production_changes": true,
+  "global_loop_authority": "root only",
+  "iteration_id": "iteration4",
+  "candidate": "solver_pgs_contact_tau_020 interaction independent of inertia cases",
+  "artifacts": {
+    "interaction_profiles.py": "98b9fc7b1116714510a52b6b459baeafec25799e66a086813c11eeadce00c1e1",
+    "test_interaction_profiles.py": "2cb275808a23b67afec6b82c326517583192194089b5b48bca9e9ce7a3ef982a",
+    "interaction_validation.json": "53d1ed0953e8408fbb820eb2d6d4f8a1f9c5b37eeb8940a749418f562b1cda9d"
+  },
+  "changes": [
+    "New independent interaction_profiles.py exports baseline/solver_pgs_contact_tau_020 and same context API yielding actual per-env fields.",
+    "Only model.opt.solver changes Newton toPGS and model.geom_solref[:,0] changes0.005s to0.02s; ratio1.5 and all other arrays/options/controllers/clocks/mass/CoM/DR remain native.",
+    "Constructor patch only; native DR and step methods are never wrapped. Clone settings are idempotent and constructor restored on exits. No inertia helper or frozenprofiles imported or edited."
+  ],
+  "criterion_results": [
+    {
+      "id": "C2",
+      "requirement": "Exact two-field intervention, preserve all other physics/controller/DR/reset conditions.",
+      "status": "pass",
+      "observed": "baseline+interaction x4seeds42/142/242/342 x2env x3resets =48paired reset comparisons; every model ndarray and option equal except intended geom_solref[:,0]/solver;ratio1.5 retained; qpos/qvel/observations/nativeDR/RNG/bank/controller/clocks match exactly;185protected hashes unchanged.",
+      "units": "seconds for contact tau;48paired reset/env comparisons",
+      "evidence": [
+        "test_interaction_profiles.py",
+        "interaction_validation.json"
+      ]
+    },
+    {
+      "id": "C3-helper",
+      "requirement": "Baseline identity, finite coupled smoke and patch lifetime.",
+      "status": "pass",
+      "observed": "3tests pass6.786s;128prescribed-action policy intervals/3072physicssteps finite, torque bounds and zero MuJoCo warnings; separate2env x4baseline policy steps bit-identical; normal/exception/invalid profile restoration pass.",
+      "units": "128policy intervals /3072physicssteps",
+      "evidence": [
+        "test_interaction_profiles.py",
+        "interaction_validation.json"
+      ]
+    },
+    {
+      "id": "C3-policy/C4",
+      "requirement": "64episode prospective interaction comparisons on four registered seed banks.",
+      "status": "not_run",
+      "observed": "Analyst owns evaluation; no policy inference run by implementer.",
+      "units": "episodes",
+      "evidence": []
+    }
+  ],
+  "validation": {
+    "cwd": "/home/lmbike/trackstand_rl/mujoco_sim2sim",
+    "command": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 experiments/20261108_engine_consistency/test_interaction_profiles.py -v",
+    "exit_code": 0,
+    "tests": 3,
+    "failures": 0,
+    "errors": 0,
+    "elapsed_s": 6.786,
+    "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+    "mujoco": "3.12.0",
+    "numpy": "2.2.6",
+    "additional_checks": [
+      "py_compile bothnewinteractionfiles, exit0",
+      "git diff --check, exit0"
+    ]
+  },
+  "independent_audit": {
+    "agent": "/root/engine_audit",
+    "path": "mujoco_sim2sim/reports/20261108_engine_consistency/audit/inertia_interaction_isolation_audit.json",
+    "received_result": "Independent static/reset isolation PASS same helper98b9fc7...; finalfreeze/testnotice delivered."
+  },
+  "limitations": [
+    "This deliberately tests two settings jointly, not a one-factor effect.",
+    "Selected prospectively after pooled held-out individual-case results; not an untouched confirmatory discovery.",
+    "PGS/contact compliance are engine sensitivity proxies, not demonstrated physical motor/contact fidelity.",
+    "Short prescribed-action smoke is not checkpoint survival or real-bike measurement.",
+    "No inertia interaction or deferredfloat32/bodydamping cases were selected here."
+  ],
+  "next_action": "Analyst evaluates only after root resource assignment and inspector finalfreeze clearance; root judges campaign criteria."
+}

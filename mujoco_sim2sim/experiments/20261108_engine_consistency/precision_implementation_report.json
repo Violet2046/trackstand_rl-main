@@ -1,0 +1,147 @@
+{
+  "task_id": "engine_consistency_campaign_20261108",
+  "iteration_id": "iteration6",
+  "role": "implementer",
+  "mode": "iterative",
+  "task_status": "completed",
+  "status_scope": "New helper implementation and focused CPU validation completed; independent helper audit passed. Analyst wrapper observer gate and policy evaluation remain separately pending.",
+  "coordinator": "/root",
+  "summarizer": "/root/engine_summary",
+  "source_head": "510c96b98fe68c06a3fa5a5b89fd3831d0f591a3",
+  "candidate": "controller_float32; separate extension with baseline; no physics precision substitution",
+  "owned_writes": [
+    "mujoco_sim2sim/experiments/20261108_engine_consistency/precision_profiles.py",
+    "mujoco_sim2sim/experiments/20261108_engine_consistency/test_precision_profiles.py",
+    "mujoco_sim2sim/experiments/20261108_engine_consistency/precision_protected_manifest.json",
+    "mujoco_sim2sim/experiments/20261108_engine_consistency/precision_validation.json",
+    "mujoco_sim2sim/experiments/20261108_engine_consistency/precision_implementation_report.json"
+  ],
+  "artifact_sha256": {
+    "precision_profiles.py": "5d9643ff207d70295f56f7169b5d087c4b6c1fa175dfe95d329e2f002755f248",
+    "test_precision_profiles.py": "2b24fa502fbca50284e73e61161d6c1d76a1231005c170844e31bc142f9619e4",
+    "precision_protected_manifest.json": "85216f522d836662f37f26b4009bdfdf6b190e5f8e06430e96b2c3fb8504707a",
+    "precision_validation.json": "6820e4b68d72ed85a51df7938503d8d157b402ade8163436dcea4d3bb43cf276"
+  },
+  "native_source_sha256": {
+    "mujoco_sim2sim/src/newbike_mujoco_v2/env.py": "3cbbd6d33496026e4f29e7895a0151a5dec551d92525683653b6b21071533b12",
+    "mujoco_sim2sim/src/newbike_mujoco_v2/control.py": "6e3affa1e2865a4d886751593515810d51eeea10dd4f681d4cdffd493bfb6a5c",
+    "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/mdp/stationary/actions.py": "d27d662058f6e0d8d240db04b884ef932ef5d7d82ae3ad63d36270f987d879f9",
+    "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/mdp/stationary/velocity_pi.py": "695890403bc4a483297782f6b84f535d69a1af5e49e5ddb76c2542a5aac3a1e6"
+  },
+  "behavior_changes": [
+    "New helper exports PROFILES baseline/controller_float32 and patched_v2_environment(profile) yielding one per-env configuration record. The baseline uses the original native step with no wrapper.",
+    "Steering/rear held targets and steering slew operations round at float32 operation boundaries at 50 Hz. Steering maximum target-step scalar retains the source Python precomputation before float32 clamp conversion.",
+    "At 1200 Hz, controller reads position/velocity as float32 for error and PD/P calculations only; computed/applied controller commands are float32 values copied into native float64 telemetry and MuJoCo ctrl arrays.",
+    "Rear integral gain, error state, previous error, torque memory and trapezoidal/anti-windup arithmetic round as float32 at 200 Hz. First-sample priming, rejected-update previous-error advancement, gain-zero behavior and reset semantics retain active Torch equations.",
+    "All MuJoCo model arrays/options, physics qpos/qvel integration, joint speed projection, contacts, inertias, masses, CoMs, DR, policy observations/inference, wheel tracking, rewards, terminations and clocks remain native. No model/state float32 casts.",
+    "New reset wrapper casts held controller memories after native reset returns; it consumes no random draw. Constructor/reset/step restored on normal and exceptional exits.",
+    "Source-hash guards require the native step/controller and active Torch action/integral sources used for this candidate. Frozen original/inertia/interaction helpers and all protected inputs remain untouched."
+  ],
+  "criterion_results": [
+    {
+      "id": "C2",
+      "requirement": "Precision change confined to controller arithmetic; native physical model, reset/state/RNG/observation and clock contract unchanged.",
+      "status": "pass",
+      "observed": "Both profiles \u00d7 4 seeds 42/142/242/342 \u00d7 2 env \u00d7 3 resets =48 paired per-env resets: all model ndarrays/options/native gain and limit arrays/DR nominal caches/shared friction bank/native sampled DR/qpos/qvel/observations/RNG states equal. Physics qpos/qvel remain float64. All 195 protected files hash-identical.",
+      "units": "48 paired reset comparisons; policy/targets 50 Hz, rear integral 200 Hz, physics/PD 1200 Hz",
+      "evidence": [
+        "test_precision_profiles.py",
+        "precision_validation.json",
+        "precision_protected_manifest.json"
+      ]
+    },
+    {
+      "id": "C3-controller-equivalence",
+      "requirement": "Explicit float32 operations agree with active Torch controller equations, including priming/saturation/anti-windup/reset.",
+      "status": "pass",
+      "observed": "Bitwise float32 equality for 8,106 integral updates across gains 0 / 3.3 with three resets per gain,517 steering/rear target updates, 1,024 PD/PI torque cases. Torch integral reference class extracted by AST directly from active velocity_pi.py; source steering limiter process_actions extracted from actions.py with matching stock scale/clip base. PD/P equations compared with direct CPU Torch IdealPD grouping.",
+      "units": "8,106 I updates; 517 targets; 1,024 torque cases",
+      "evidence": [
+        "test_precision_profiles.py",
+        "precision_validation.json"
+      ],
+      "limitations": "CPU eager Torch float32 equation comparison, not a claim about GPU fusion, PhysX integration or whole-engine numerical equality."
+    },
+    {
+      "id": "C3-helper",
+      "requirement": "Non-controller native step preserved, deterministic baseline, finite coupled smoke, patch lifetime and valid observer nesting.",
+      "status": "pass",
+      "observed": "Four tests passed in 6.048 s with 0 failures/errors. AST checks preserve native input validation, integral scheduling/counters, motor/physics/wheelcounter/projection tail and complete postphysics termination/reward/observation tail.128 prescribed-action policy intervals / 3,072 physics steps finite, motor torque bounded, zero MuJoCo warnings. Separate2env \u00d7 4 policy-step baseline bit-identical. Constructor/reset/step restoration and 195 hashes pass. Numerical observer installed after context entry receives all 16 calls per 2-env smoke.",
+      "units": "128 policy intervals/3072 physics steps; separate8 baseline policy intervals/192 physics steps",
+      "evidence": [
+        "test_precision_profiles.py",
+        "precision_validation.json"
+      ]
+    },
+    {
+      "id": "C3-independent-audit",
+      "requirement": "Inspector gate on frozen helper before policy evaluation.",
+      "status": "pass",
+      "observed": "Independent inspector passed the frozen helper at 5d9643ff\u2026: all 32 comparisons across four seeds, two clones and two resets preserve model/options/native draws/qpos/qvel/observations; physics state float64 and reset controller targets/buffers float32 zero. An additional 153 PI boundary cases and 70 target/slew cases were bitwise equal to extracted active CPU Torch equations. Analyst wrapper observer ordering remains a final run gate.",
+      "units": "candidate hash",
+      "evidence": [
+        "precision_profiles.py",
+        "precision_validation.json",
+        "mujoco_sim2sim/reports/20261108_engine_consistency/audit/precision_isolation_audit.json"
+      ]
+    },
+    {
+      "id": "C3-policy/C4",
+      "requirement": "Root prospective four-bank 64-episode controller_float32 comparison, reusing audited baselines.",
+      "status": "not_run",
+      "observed": "Implementer ran no policy inference. Analyst owns 256 new episodes after inspector/root gates.",
+      "units": "episodes",
+      "evidence": []
+    }
+  ],
+  "validation": {
+    "cwd": "/home/lmbike/trackstand_rl/mujoco_sim2sim",
+    "command": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 experiments/20261108_engine_consistency/test_precision_profiles.py -v",
+    "exit_code": 0,
+    "elapsed_s": 6.048,
+    "tests_run": 4,
+    "failures": 0,
+    "errors": 0,
+    "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+    "mujoco": "3.12.0",
+    "numpy": "2.2.6",
+    "torch": "2.12.1+cu130",
+    "torch_device": "cpu",
+    "torch_threads": 1,
+    "additional_checks": [
+      {
+        "cwd": "/home/lmbike/trackstand_rl",
+        "command": "python3 -m py_compile mujoco_sim2sim/experiments/20261108_engine_consistency/precision_profiles.py mujoco_sim2sim/experiments/20261108_engine_consistency/test_precision_profiles.py",
+        "exit_code": 0
+      },
+      {
+        "cwd": "/home/lmbike/trackstand_rl",
+        "command": "git diff --check",
+        "exit_code": 0
+      }
+    ]
+  },
+  "handoff": {
+    "analyst": "Use separate precision wrapper. Enter helper context first, then install observed_step around the current selected BikeBalanceEnv.step, and restore that observer before context exit. Installing observer before context would be bypassed by treatment step replacement. Baseline original step unchanged. Save yielded configs; include helper/source hashes. Four banks 42 / 142 / 242 / 342 only after independent inspector gate and root resource assignment.",
+    "inspector": "Audit copied native step non-controller AST regions, float32 target/P/D/I rounding and reset semantics, physical force clip boundary, and observer hook nesting. Frozen helper SHA 5d9643ff207d70295f56f7169b5d087c4b6c1fa175dfe95d329e2f002755f248.",
+    "summarizer": "Keep controller arithmetic equivalence and short finite smoke distinct from policy performance and whole-engine precision. Independent helper audit passed; analyst wrapper gate and 256-episode evaluation remain not_run in implementer report.",
+    "recorder": "Record only root-accepted scoped implementation/validation; no policy or hardware outcome inferred."
+  },
+  "limitations_and_risks": [
+    "This is controller float32 arithmetic only; MuJoCo physics remains float64 and no complete PhysX/GPU precision matching is claimed.",
+    "Native physical actuator force ranges remain exact float64 5.6/6.28 Nm. Float32 command saturation can round these coefficients by about 2e-7 Nm before native actuator force clipping; this is recorded, with actual force ranges unchanged.",
+    "Copied step is source-hash guarded; later native changes require explicit revalidation/revision. The wrapper uses process-local class patches for sequential isolated evaluator processes, not concurrent threads.",
+    "Observation/noise computations remain native, already yielding float32 observations; white-noise generation and reset RNG streams are unchanged.",
+    "Short deterministic CPU smoke and CPU Torch equation agreement do not establish survival gains, held-out replication, physical fidelity or deployment success.",
+    "Body angular damping remains explicitly untested: actual per-body coefficient coverage and exact PhysX torque law/units/inertia weighting/integration semantics are not established. No joint damping 0.05 or arbitrary angular velocity scaling was introduced.",
+    "No frozen helper, production source/asset, prior report, raw log, checkpoint or ledger was edited; no staging/commits, GPU jobs, training, ROS nodes or motor commands were launched."
+  ],
+  "next_action": "Root-scheduled analyst verifies precision wrapper observer nesting, then runs four-bank evaluation under resource assignment. Only root decides campaign continuation/completion.",
+  "independent_audit": {
+    "agent": "/root/engine_audit",
+    "status": "pass",
+    "candidate_sha256": "5d9643ff207d70295f56f7169b5d087c4b6c1fa175dfe95d329e2f002755f248",
+    "path": "mujoco_sim2sim/reports/20261108_engine_consistency/audit/precision_isolation_audit.json",
+    "remaining_gate": "Analyst must verify observer hooks wrap the selected step after helper context entry."
+  }
+}

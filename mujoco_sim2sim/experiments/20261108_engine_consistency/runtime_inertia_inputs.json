@@ -1,0 +1,482 @@
+{
+  "task_id": "engine_consistency_campaign_20261108",
+  "iteration_id": "iteration3",
+  "source_sha256": {
+    "isaaclab_train/reports/20261108_engine_consistency/probe_64x1/before_reset.json": "5d83629bae14bcebce3bc254b66ea1b3397596e4de7e616ba26284faf0a1eb36",
+    "isaaclab_train/reports/20261108_engine_consistency/probe_64x1/after_reset.json": "0100f27d72ae5147a949df7ba94e8c7474ab279a51d22b732b66323d3ae5c5b3",
+    "mujoco_sim2sim/reports/20261108_engine_consistency/audit/inertia_normalized_constancy.json": "c429d57644e91f6cdad982324a8e1c3c2a904f61a8719797a221f5ff4591a36c",
+    "mujoco_sim2sim/models/trackstand_rl_0916_bike/trackstand_rl_0916.xml": "6f839f2c214da9b743cbd310a72d13ed98d383e8ac4c1d1be609eb89cb003476",
+    "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/assets/payloads/base.usda": "9aefaef696f68b12c68c89f700dea57a59032d970186ce668ebc0842bd5dc8e1",
+    "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/assets/payloads/robot.usda": "50f4b9557345007dcb4b59442235128cfa62b549e554bc010c905435840f3457",
+    "mujoco_sim2sim/reports/20261108_engine_consistency/audit/inertia_frame_mapping.json": "b94a83ca5d8d0a35d7d5e9f4831e052c05903e9470abeeaa6a32aebe6719d07d",
+    "mujoco_sim2sim/reports/20261108_engine_consistency/audit/usd_zero_pose_frames.json": "d8f8e625e6247a2d4c3e13d0faccee3a05bd66b30f54563cb7a11dce36fa5615",
+    "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/assets/trackstand_rl.usda": "c90d7395f9582331e0d203622d2f60b48eccf467e57c10d0893f16ffb62481df"
+  },
+  "measurement_scope": "Two independent full-tensor substitutions: nominal uses captured native before_reset tensor; runtime uses mean of64 observed post-DR tensors divided by each actual post/pre mass ratio in one native Isaac seed42 reset. kg m^2. Neither identifies a cache bug nor correct real-bike inertia.",
+  "tensor_convention": "Native get_inertias gives inertia at COM in rigid-body-prim frame,9 column-major components; means below retain full tensor.",
+  "rotation_convention": "Column vectors: R_WC=CAD-local to common zero-pose world; R_WU=USD rigid-body-prim to common zero-pose world. R_CU=R_WC.T @ R_WU; I_CAD=R_CU @ sym(I_USD) @ R_CU.T. Identity USD orientations are authored for rigid-body prims, not principal mass frames.",
+  "mapping_audit_status": "Independent inspector CPU composed USD zero-pose and compiled CAD q0 matrices match these fixed matrices; see source-hashed inertia_frame_mapping.json and usd_zero_pose_frames.json. Candidate implementation still requires independent audit before evaluation.",
+  "nominal_mass_policy": "Retain original MuJoCo nominal masses and CoM. Scale new nominal principal moments only with existing native MuJoCo episode mass draws.",
+  "bodies": [
+    {
+      "body": "base_link",
+      "nominal_equivalent_mean_kg_m2": [
+        [
+          0.008426704975539713,
+          0.005892624408331327,
+          -0.0003748909780719171
+        ],
+        [
+          0.005892624378468532,
+          0.01164580088217749,
+          0.0002643903160951544
+        ],
+        [
+          -0.0003748909799402161,
+          0.0002643903131366379,
+          0.018519487046833545
+        ]
+      ],
+      "env0_nominal_equivalent_kg_m2": [
+        [
+          0.008426705301638582,
+          0.005892625140679217,
+          -0.00037489096957285387
+        ],
+        [
+          0.005892625140679217,
+          0.011645801918903735,
+          0.00026439033649633967
+        ],
+        [
+          -0.00037489096957285387,
+          0.0002643903086506856,
+          0.01851948781734643
+        ]
+      ],
+      "max_abs_pairwise_spread_kg_m2": 9.085971929695402e-09,
+      "max_abs_deviation_from_mean_kg_m2": 4.613682623444415e-09,
+      "max_frobenius_deviation_from_mean_kg_m2": 4.926996183656598e-09,
+      "max_abs_difference_from_nominal_kg_m2": 0.0023867784079270662,
+      "pairwise_spread_by_entry_kg_m2": [
+        [
+          2.613534430540021e-09,
+          3.5755906508186386e-09,
+          2.0041174866565828e-10
+        ],
+        [
+          3.5755906508186386e-09,
+          4.092832834798332e-09,
+          1.1533105536126048e-10
+        ],
+        [
+          2.0483774740417612e-10,
+          1.1209243228711349e-10,
+          9.085971929695402e-09
+        ]
+      ],
+      "relative_max_pairwise_spread_over_spectral_norm": 4.902326391840714e-07,
+      "usd_body": "base_link",
+      "cad_body": "base_link",
+      "zero_pose_cad_to_world": [
+        [
+          -0.9998555675401417,
+          -0.010627123708945542,
+          -0.013263042662080393
+        ],
+        [
+          -0.013278062859843434,
+          0.0013440730391968692,
+          0.9999109392912731
+        ],
+        [
+          -0.01060835075171647,
+          0.9999426272088519,
+          -0.0014849865280483487
+        ]
+      ],
+      "zero_pose_usd_to_world": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "source_native_nominal_mass_kg": 2.0267927646636963,
+      "retained_mujoco_nominal_mass_kg": 2.02679270030967,
+      "native_nominal_body_tensor_kg_m2": [
+        [
+          0.009303873404860497,
+          0.00704579520970583,
+          -0.0002943126019090414
+        ],
+        [
+          0.00704579520970583,
+          0.013155413791537285,
+          0.00024649061379022896
+        ],
+        [
+          -0.00029431257280521095,
+          0.00024649061379022896,
+          0.01613270863890648
+        ]
+      ]
+    },
+    {
+      "body": "rear_wheel_link_1",
+      "nominal_equivalent_mean_kg_m2": [
+        [
+          0.0001780000339688349,
+          -6.37757457769984e-13,
+          -2.000001397345818e-06
+        ],
+        [
+          -6.37757462192753e-13,
+          0.0001780000982807706,
+          2.2103244199094368e-11
+        ],
+        [
+          -2.0000014267739516e-06,
+          2.2103243356233323e-11,
+          0.00032900016869311495
+        ]
+      ],
+      "env0_nominal_equivalent_kg_m2": [
+        [
+          0.00017800005210282435,
+          -6.377574292445604e-13,
+          -2.0000010874651762e-06
+        ],
+        [
+          -6.377574292445604e-13,
+          0.00017800008830055707,
+          2.2103241578800146e-11
+        ],
+        [
+          -2.0000009460677827e-06,
+          2.2103245893906147e-11,
+          0.0003290001791708163
+        ]
+      ],
+      "max_abs_pairwise_spread_kg_m2": 1.1108662210587705e-10,
+      "max_abs_deviation_from_mean_kg_m2": 5.6932884947256956e-11,
+      "max_frobenius_deviation_from_mean_kg_m2": 6.532278125389141e-11,
+      "max_abs_difference_from_nominal_kg_m2": 0.0001510264466515054,
+      "pairwise_spread_by_entry_kg_m2": [
+        [
+          5.2781553568992737e-11,
+          2.1014408593664448e-19,
+          1.3724712542982252e-12
+        ],
+        [
+          1.506776517485267e-19,
+          7.366123536871674e-11,
+          1.1576831133334238e-17
+        ],
+        [
+          1.4030240376375488e-12,
+          1.4144868675633274e-17,
+          1.1108662210587705e-10
+        ]
+      ],
+      "relative_max_pairwise_spread_over_spectral_norm": 3.376219546724249e-07,
+      "usd_body": "rear_wheel_link_1",
+      "cad_body": "rear_wheel_link",
+      "zero_pose_cad_to_world": [
+        [
+          0.9351231247622785,
+          -0.3540746153484826,
+          -0.013263042662084917
+        ],
+        [
+          0.011877766679681406,
+          -0.006085404205788479,
+          0.9999109392912728
+        ],
+        [
+          -0.3541237921878947,
+          -0.9351973773602429,
+          -0.0014849865280512145
+        ]
+      ],
+      "zero_pose_usd_to_world": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "source_native_nominal_mass_kg": 0.1233297735452652,
+      "retained_mujoco_nominal_mass_kg": 0.12332977036722836,
+      "native_nominal_body_tensor_kg_m2": [
+        [
+          0.00017797353211790323,
+          -3.4502026344425396e-13,
+          -3.5083758120890707e-10
+        ],
+        [
+          -3.4502029054930827e-13,
+          0.000329026544932276,
+          -2.2109746325438273e-11
+        ],
+        [
+          -3.510649548843503e-10,
+          -2.2109746325438273e-11,
+          0.00017800006025936455
+        ]
+      ]
+    },
+    {
+      "body": "steering_link_1",
+      "nominal_equivalent_mean_kg_m2": [
+        [
+          4.5000000856142505e-05,
+          0.0,
+          2.1999997188297025e-05
+        ],
+        [
+          0.0,
+          0.00013499999554237953,
+          0.0
+        ],
+        [
+          2.1999997191224828e-05,
+          0.0,
+          0.00015699999033279665
+        ]
+      ],
+      "env0_nominal_equivalent_kg_m2": [
+        [
+          4.500000620363805e-05,
+          0.0,
+          2.1999998145336045e-05
+        ],
+        [
+          0.0,
+          0.00013499999965057663,
+          0.0
+        ],
+        [
+          2.1999998145336045e-05,
+          0.0,
+          0.00015699999779591269
+        ]
+      ],
+      "max_abs_pairwise_spread_kg_m2": 7.809848590317053e-11,
+      "max_abs_deviation_from_mean_kg_m2": 4.3406163185251076e-11,
+      "max_frobenius_deviation_from_mean_kg_m2": 4.665157482627273e-11,
+      "max_abs_difference_from_nominal_kg_m2": 0.00011199998965060286,
+      "pairwise_spread_by_entry_kg_m2": [
+        [
+          1.8560862794099985e-11,
+          0.0,
+          1.1810358494266726e-11
+        ],
+        [
+          0.0,
+          3.8312386195418074e-11,
+          0.0
+        ],
+        [
+          1.3339847279645982e-11,
+          0.0,
+          7.809848590317053e-11
+        ]
+      ],
+      "relative_max_pairwise_spread_over_spectral_norm": 4.845828506963121e-07,
+      "usd_body": "steering_link_1",
+      "cad_body": "steering_link",
+      "zero_pose_cad_to_world": [
+        [
+          -0.9867332398643742,
+          -0.012940944127883977,
+          -0.1618333875065165
+        ],
+        [
+          -0.1621376983691878,
+          0.027592043117922904,
+          0.9863823021142063
+        ],
+        [
+          -0.008299404454394171,
+          0.9995354976796261,
+          -0.02932420099584504
+        ]
+      ],
+      "zero_pose_usd_to_world": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "source_native_nominal_mass_kg": 0.10929161310195923,
+      "retained_mujoco_nominal_mass_kg": 0.10929162034075492,
+      "native_nominal_body_tensor_kg_m2": [
+        [
+          0.00015699998766649514,
+          0.0,
+          -2.1999996533850208e-05
+        ],
+        [
+          0.0,
+          0.00013499999477062374,
+          0.0
+        ],
+        [
+          -2.1999996533850208e-05,
+          0.0,
+          4.5000000682193786e-05
+        ]
+      ]
+    },
+    {
+      "body": "front_wheel_link_1",
+      "nominal_equivalent_mean_kg_m2": [
+        [
+          0.00022800447630739757,
+          -4.420339917377784e-09,
+          -1.414194852811489e-06
+        ],
+        [
+          -4.421830216023802e-09,
+          0.00022799559310311446,
+          -4.231815536314823e-11
+        ],
+        [
+          -1.4141948800814066e-06,
+          -4.2324393580499655e-11,
+          0.0004530000856461035
+        ]
+      ],
+      "env0_nominal_equivalent_kg_m2": [
+        [
+          0.0002280045042451407,
+          -4.413057010414493e-09,
+          -1.4141942080123954e-06
+        ],
+        [
+          -4.413057010414493e-09,
+          0.00022799562463951973,
+          -4.227786624560602e-11
+        ],
+        [
+          -1.4141942080123954e-06,
+          -4.227786624560602e-11,
+          0.00045299999899998033
+        ]
+      ],
+      "max_abs_pairwise_spread_kg_m2": 2.709802218768889e-10,
+      "max_abs_deviation_from_mean_kg_m2": 1.357177788121472e-10,
+      "max_frobenius_deviation_from_mean_kg_m2": 1.4293938315719822e-10,
+      "max_abs_difference_from_nominal_kg_m2": 0.00022499562833346742,
+      "pairwise_spread_by_entry_kg_m2": [
+        [
+          9.34456134704404e-11,
+          5.713210784917229e-11,
+          1.1291333830913919e-12
+        ],
+        [
+          5.81671622581102e-11,
+          8.886772050122234e-11,
+          3.914765339127708e-13
+        ],
+        [
+          1.350056290659978e-12,
+          3.5173481701437223e-13,
+          2.709802218768889e-10
+        ]
+      ],
+      "relative_max_pairwise_spread_over_spectral_norm": 5.981784850993663e-07,
+      "usd_body": "front_wheel_link_1",
+      "cad_body": "front_wheel_link",
+      "zero_pose_cad_to_world": [
+        [
+          -0.9297769595744638,
+          0.3353456342077654,
+          -0.15184897451829343
+        ],
+        [
+          0.15312896847357255,
+          -0.022789635197667468,
+          -0.9879433949077127
+        ],
+        [
+          -0.3347630870611116,
+          -0.941819482780723,
+          -0.030161853324452703
+        ]
+      ],
+      "zero_pose_usd_to_world": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "source_native_nominal_mass_kg": 0.1649153232574463,
+      "retained_mujoco_nominal_mass_kg": 0.16491532139005347,
+      "native_nominal_body_tensor_kg_m2": [
+        [
+          0.00034049557871185243,
+          -0.00011250667012063786,
+          7.07037258962373e-07
+        ],
+        [
+          -0.00011250666284468025,
+          0.0003405000315979123,
+          -7.071091658872319e-07
+        ],
+        [
+          7.07037258962373e-07,
+          -7.071091658872319e-07,
+          0.00022800445731263608
+        ]
+      ]
+    }
+  ],
+  "cases": [
+    "isaac_nominal_inertia",
+    "isaac_runtime_inertia"
+  ]
+}

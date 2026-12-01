@@ -1,0 +1,599 @@
+{
+  "profiles": {
+    "baseline": {
+      "42": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "smoke_policy_intervals_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "analyst_observer_calls": 16,
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "controller_arithmetic": "native",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.3,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "controller_arithmetic": "native",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.3,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          }
+        ]
+      },
+      "142": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "smoke_policy_intervals_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "analyst_observer_calls": 16,
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "controller_arithmetic": "native",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.3,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "controller_arithmetic": "native",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.3,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          }
+        ]
+      },
+      "242": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "smoke_policy_intervals_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "analyst_observer_calls": 16,
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "controller_arithmetic": "native",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.3,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "controller_arithmetic": "native",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.3,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          }
+        ]
+      },
+      "342": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "smoke_policy_intervals_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "analyst_observer_calls": 16,
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "controller_arithmetic": "native",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.3,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "baseline",
+            "declared_intervention": {
+              "intervention": "unchanged native v2"
+            },
+            "controller_arithmetic": "native",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.3,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          }
+        ]
+      }
+    },
+    "controller_float32": {
+      "42": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "smoke_policy_intervals_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "analyst_observer_calls": 16,
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "controller_float32",
+            "declared_intervention": {
+              "intervention": "float32 held targets, PI/PD arithmetic, controller state reads and integral memory only",
+              "policy_target_hz": 50,
+              "integral_hz": 200,
+              "pd_physics_hz": 1200,
+              "physics_state_model": "native float64; no qpos/qvel rounding or model changes",
+              "physical_actuator_force_limits": "native float64 actuator force ranges retained",
+              "scope": "arithmetic sensitivity; not full PhysX/GPU precision matching"
+            },
+            "controller_arithmetic": "float32",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.299999952316284,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "controller_float32",
+            "declared_intervention": {
+              "intervention": "float32 held targets, PI/PD arithmetic, controller state reads and integral memory only",
+              "policy_target_hz": 50,
+              "integral_hz": 200,
+              "pd_physics_hz": 1200,
+              "physics_state_model": "native float64; no qpos/qvel rounding or model changes",
+              "physical_actuator_force_limits": "native float64 actuator force ranges retained",
+              "scope": "arithmetic sensitivity; not full PhysX/GPU precision matching"
+            },
+            "controller_arithmetic": "float32",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.299999952316284,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          }
+        ]
+      },
+      "142": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "smoke_policy_intervals_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "analyst_observer_calls": 16,
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "controller_float32",
+            "declared_intervention": {
+              "intervention": "float32 held targets, PI/PD arithmetic, controller state reads and integral memory only",
+              "policy_target_hz": 50,
+              "integral_hz": 200,
+              "pd_physics_hz": 1200,
+              "physics_state_model": "native float64; no qpos/qvel rounding or model changes",
+              "physical_actuator_force_limits": "native float64 actuator force ranges retained",
+              "scope": "arithmetic sensitivity; not full PhysX/GPU precision matching"
+            },
+            "controller_arithmetic": "float32",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.299999952316284,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "controller_float32",
+            "declared_intervention": {
+              "intervention": "float32 held targets, PI/PD arithmetic, controller state reads and integral memory only",
+              "policy_target_hz": 50,
+              "integral_hz": 200,
+              "pd_physics_hz": 1200,
+              "physics_state_model": "native float64; no qpos/qvel rounding or model changes",
+              "physical_actuator_force_limits": "native float64 actuator force ranges retained",
+              "scope": "arithmetic sensitivity; not full PhysX/GPU precision matching"
+            },
+            "controller_arithmetic": "float32",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.299999952316284,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          }
+        ]
+      },
+      "242": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "smoke_policy_intervals_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "analyst_observer_calls": 16,
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "controller_float32",
+            "declared_intervention": {
+              "intervention": "float32 held targets, PI/PD arithmetic, controller state reads and integral memory only",
+              "policy_target_hz": 50,
+              "integral_hz": 200,
+              "pd_physics_hz": 1200,
+              "physics_state_model": "native float64; no qpos/qvel rounding or model changes",
+              "physical_actuator_force_limits": "native float64 actuator force ranges retained",
+              "scope": "arithmetic sensitivity; not full PhysX/GPU precision matching"
+            },
+            "controller_arithmetic": "float32",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.299999952316284,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "controller_float32",
+            "declared_intervention": {
+              "intervention": "float32 held targets, PI/PD arithmetic, controller state reads and integral memory only",
+              "policy_target_hz": 50,
+              "integral_hz": 200,
+              "pd_physics_hz": 1200,
+              "physics_state_model": "native float64; no qpos/qvel rounding or model changes",
+              "physical_actuator_force_limits": "native float64 actuator force ranges retained",
+              "scope": "arithmetic sensitivity; not full PhysX/GPU precision matching"
+            },
+            "controller_arithmetic": "float32",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.299999952316284,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          }
+        ]
+      },
+      "342": {
+        "status": "pass",
+        "paired_reset_rounds": 3,
+        "environments": 2,
+        "smoke_policy_intervals_per_env": 8,
+        "warning_counts_per_env": [
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "analyst_observer_calls": 16,
+        "configurations": [
+          {
+            "env_index": 0,
+            "profile": "controller_float32",
+            "declared_intervention": {
+              "intervention": "float32 held targets, PI/PD arithmetic, controller state reads and integral memory only",
+              "policy_target_hz": 50,
+              "integral_hz": 200,
+              "pd_physics_hz": 1200,
+              "physics_state_model": "native float64; no qpos/qvel rounding or model changes",
+              "physical_actuator_force_limits": "native float64 actuator force ranges retained",
+              "scope": "arithmetic sensitivity; not full PhysX/GPU precision matching"
+            },
+            "controller_arithmetic": "float32",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.299999952316284,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          },
+          {
+            "env_index": 1,
+            "profile": "controller_float32",
+            "declared_intervention": {
+              "intervention": "float32 held targets, PI/PD arithmetic, controller state reads and integral memory only",
+              "policy_target_hz": 50,
+              "integral_hz": 200,
+              "pd_physics_hz": 1200,
+              "physics_state_model": "native float64; no qpos/qvel rounding or model changes",
+              "physical_actuator_force_limits": "native float64 actuator force ranges retained",
+              "scope": "arithmetic sensitivity; not full PhysX/GPU precision matching"
+            },
+            "controller_arithmetic": "float32",
+            "physics_qpos_dtype": "float64",
+            "physics_qvel_dtype": "float64",
+            "integral_gain_nominal_nm_per_rad": 3.3,
+            "integral_gain_used_nm_per_rad": 3.299999952316284,
+            "clocks": {
+              "physics_dt_s": 0.0008333333333333334,
+              "integral_dt_s": 0.005,
+              "policy_dt_s": 0.02
+            }
+          }
+        ]
+      }
+    }
+  },
+  "completed": true,
+  "protected_files_checked": 195,
+  "baseline_identity": "2env x4policy steps bit-identical; baseline class step unwrapped",
+  "torch_equivalence": {
+    "integral_updates": 8106,
+    "gain_cases": [
+      0.0,
+      3.3
+    ],
+    "resets_per_gain": 3,
+    "source_steering_target_updates": 517,
+    "pd_pi_torque_cases": 1024,
+    "equality": "bitwise float32; integral extracted from active Torch source class",
+    "torch": "2.12.1+cu130",
+    "device": "cpu",
+    "threads": 1
+  },
+  "non_controller_step_ast": "input checks, integral schedule, motor/physics/counter/projection tail and postphysics tail identical",
+  "tests_run": 4,
+  "failures": 0,
+  "errors": 0,
+  "seeds": [
+    42,
+    142,
+    242,
+    342
+  ],
+  "helper_sha256": "5d9643ff207d70295f56f7169b5d087c4b6c1fa175dfe95d329e2f002755f248",
+  "test_sha256": "2b24fa502fbca50284e73e61161d6c1d76a1231005c170844e31bc142f9619e4",
+  "source_sha256": {
+    "mujoco_sim2sim/src/newbike_mujoco_v2/env.py": "3cbbd6d33496026e4f29e7895a0151a5dec551d92525683653b6b21071533b12",
+    "mujoco_sim2sim/src/newbike_mujoco_v2/control.py": "6e3affa1e2865a4d886751593515810d51eeea10dd4f681d4cdffd493bfb6a5c",
+    "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/mdp/stationary/actions.py": "d27d662058f6e0d8d240db04b884ef932ef5d7d82ae3ad63d36270f987d879f9",
+    "isaaclab_train/source/trackstand_rl/trackstand_rl/tasks/manager_based/trackstand/mdp/stationary/velocity_pi.py": "695890403bc4a483297782f6b84f535d69a1af5e49e5ddb76c2542a5aac3a1e6"
+  },
+  "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+  "mujoco": "3.12.0",
+  "numpy": "2.2.6",
+  "torch": "2.12.1+cu130"
+}

@@ -1,0 +1,263 @@
+{
+  "task_id": "engine_consistency_campaign_20261108",
+  "iteration_id": "iteration1",
+  "role": "implementer",
+  "task_status": "completed",
+  "mode": "iterative",
+  "coordinator": "/root",
+  "summarizer": "/root/engine_summary",
+  "candidate": {
+    "helper_sha256": "346fba2cbb04b0588656b16c20e82781726b64d7f78452fe01b8eac323c18e94",
+    "source_head_at_assignment": "131433152b9428254c378b98c6acb4df9d8a3a61",
+    "source_head_at_validation": "510c96b98fe68c06a3fa5a5b89fd3831d0f591a3",
+    "head_change": "External concurrent change; implementer performed no staging or commits. Protected scientific files remained hash-identical.",
+    "artifact_sha256": {
+      "profiles.py": "346fba2cbb04b0588656b16c20e82781726b64d7f78452fe01b8eac323c18e94",
+      "test_profiles.py": "17615fde15cac441da347e994fff2780ce289f42dbd35b307eb73bdcf36734c8",
+      "protected_manifest.json": "5e31f9c9dc3b3e8d145556bba1ca37bd914eb39ec0777519cd83a5b403622734",
+      "validation_results.json": "6735c4f80b90fc9d8ef286694aa728621bd1d201348c649ae71046dafbf232cd"
+    }
+  },
+  "owned_paths": [
+    "mujoco_sim2sim/experiments/20261108_engine_consistency/"
+  ],
+  "changes": [
+    "Added JSON-compatible registry for the coordinator-approved 16 profiles and process-local context yielding one effective configuration record per environment.",
+    "Native constructor/DR/controller/clocks remain intact; only predeclared model-array/option entries or velocity mode change. All patches restore on normal and exceptional exits.",
+    "Cylinder redirects the native loader to the standalone cylinder MJCF; group copies inherit the compiled template. Compiled structural collision/mesh/name offsets and dof_length differences are explicitly checked, alongside exact unchanged inertials/joints/frames.",
+    "Dynamic-friction proxy runs after every native _apply_dr_episode, reuses existing sampled dynamic draw with no RNG call, preserves sampled static/dynamic fields, records actually applied coefficient/source, and leaves floor material intact.",
+    "Added focused real-model CPU tests and hash manifest; production code/assets, prior reports, logs, checkpoints and ledgers were not edited."
+  ],
+  "criterion_results": [
+    {
+      "id": "C2",
+      "requirement": "Preserve policy/controller/clocks, initial/reset and native DR draws except approved intervention; preserve protected source/models.",
+      "observed": "All 16 profiles x 2 environments match all unmodified compiled model ndarray/options fields, controller fields, clocks, bank and native DR keys. Three reset rounds/profile pair qpos/qvel/observations and complete NumPy RNG state exactly. Dynamic proxy alters only intended sliding values after reset; floor preserved. 174 protected files hash-identical.",
+      "units": "96 paired per-environment reset comparisons; physics/PD1200 Hz, I200 Hz, policy/targets50 Hz",
+      "status": "pass",
+      "evidence": [
+        "test_profiles.py",
+        "validation_results.json",
+        "protected_manifest.json"
+      ],
+      "limitations": "Within-MuJoCo NumPy pairing; no claim of same seed pairing with Torch/PhysX. Cylinder has expected compiled geometry-derived differences. Whole-campaign score comparisons belong to analyst."
+    },
+    {
+      "id": "C3-helper",
+      "requirement": "Validate helper patch lifetime, baseline identity and finite coupled smoke without modifying controller or physics clocks.",
+      "observed": "6 tests passed in13.383 s. 16 profiles x2 env x8 prescribed nonzero sign-changing action policy intervals remained finite, within motor limits, zero MuJoCo warnings. Unpatched baseline x2 env x4 steps was bit-identical (obs/state/torques/RNG). Normal/exception in16 cases/nested/invalid-profile restoration passed, caller model unchanged and non1200Hz rejected.",
+      "units": "256 prescribed-action policy intervals /6144 physics steps; separate8 baseline policy intervals /192 physics steps",
+      "status": "pass",
+      "evidence": [
+        "test_profiles.py",
+        "validation_results.json"
+      ],
+      "limitations": "Short deterministic CPU smoke with native all-term configuration, no checkpoint inference; not a64-episode pure-survival evaluation."
+    },
+    {
+      "id": "C3-screen-quotas",
+      "requirement": "Complete64 seed42 pure-survival DR episodes per approved profile with numerical integrity checks.",
+      "observed": "Not run by implementer; assigned MuJoCo analyst owns full policy screen.",
+      "units": "episodes",
+      "status": "not_run",
+      "evidence": [],
+      "limitations": "Full screen delegated by coordinator; no score/performance claim in implementation report."
+    }
+  ],
+  "validation": {
+    "environment": {
+      "python": "3.10.12 (main, Aug 31 2026, 10:18:17) [GCC 11.4.0]",
+      "executable": "/usr/bin/python3",
+      "platform": "Linux-6.8.0-138-generic-x86_64-with-glibc2.35",
+      "mujoco": "3.12.0",
+      "numpy": "2.2.6"
+    },
+    "commands": [
+      {
+        "cwd": "/home/lmbike/trackstand_rl/mujoco_sim2sim",
+        "command": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 python3 experiments/20261108_engine_consistency/test_profiles.py -v",
+        "exit_code": 0,
+        "result": "6 tests,0failures,0errors,13.383s"
+      },
+      {
+        "cwd": "/home/lmbike/trackstand_rl",
+        "command": "python3 -m py_compile mujoco_sim2sim/experiments/20261108_engine_consistency/profiles.py mujoco_sim2sim/experiments/20261108_engine_consistency/test_profiles.py",
+        "exit_code": 0
+      },
+      {
+        "cwd": "/home/lmbike/trackstand_rl",
+        "command": "git diff --check",
+        "exit_code": 0
+      },
+      {
+        "cwd": "/home/lmbike/trackstand_rl",
+        "command": "sha256sum mujoco_sim2sim/experiments/20261108_engine_consistency/{profiles.py,test_profiles.py,validation_results.json,protected_manifest.json}",
+        "exit_code": 0,
+        "result": "Hashes in candidate.artifact_sha256"
+      }
+    ],
+    "per_profile_exact_constructor_diff_fields": {
+      "baseline": {
+        "model_arrays": [],
+        "options": {}
+      },
+      "velocity_none": {
+        "model_arrays": [],
+        "options": {}
+      },
+      "cylinder": {
+        "model_arrays": [
+          "_sizes",
+          "bvh_aabb",
+          "dof_length",
+          "geom_aabb",
+          "geom_dataid",
+          "geom_pos",
+          "geom_quat",
+          "geom_rbound",
+          "geom_size",
+          "geom_type",
+          "mesh_extrema",
+          "mesh_graph",
+          "mesh_graphadr",
+          "mesh_polyadr",
+          "mesh_polymap",
+          "mesh_polymapadr",
+          "mesh_polymapnum",
+          "mesh_polynormal",
+          "mesh_polynum",
+          "mesh_polyvert",
+          "mesh_polyvertadr",
+          "mesh_polyvertnum",
+          "name_actuatoradr",
+          "name_bodyadr",
+          "name_excludeadr",
+          "name_geomadr",
+          "name_jntadr",
+          "name_lightadr",
+          "name_matadr",
+          "name_meshadr",
+          "name_texadr"
+        ],
+        "options": {}
+      },
+      "rear_near_hard": {
+        "model_arrays": [
+          "dof_solimp"
+        ],
+        "options": {}
+      },
+      "steer_near_hard": {
+        "model_arrays": [
+          "dof_solimp"
+        ],
+        "options": {}
+      },
+      "both_near_hard": {
+        "model_arrays": [
+          "dof_solimp"
+        ],
+        "options": {}
+      },
+      "noslip_all": {
+        "model_arrays": [],
+        "options": {
+          "noslip_iterations": {
+            "before": 0,
+            "after": 10
+          },
+          "noslip_tolerance": {
+            "before": 1e-06,
+            "after": 1e-10
+          }
+        }
+      },
+      "implicitfast": {
+        "model_arrays": [],
+        "options": {
+          "integrator": {
+            "before": 0,
+            "after": 3
+          }
+        }
+      },
+      "implicit": {
+        "model_arrays": [],
+        "options": {
+          "integrator": {
+            "before": 0,
+            "after": 2
+          }
+        }
+      },
+      "solver_cg": {
+        "model_arrays": [],
+        "options": {
+          "solver": {
+            "before": 2,
+            "after": 1
+          }
+        }
+      },
+      "solver_pgs": {
+        "model_arrays": [],
+        "options": {
+          "solver": {
+            "before": 2,
+            "after": 0
+          }
+        }
+      },
+      "newton_iterations4": {
+        "model_arrays": [],
+        "options": {
+          "iterations": {
+            "before": 100,
+            "after": 4
+          }
+        }
+      },
+      "newton_iterations16": {
+        "model_arrays": [],
+        "options": {
+          "iterations": {
+            "before": 100,
+            "after": 16
+          }
+        }
+      },
+      "contact_tau_020": {
+        "model_arrays": [
+          "geom_solref"
+        ],
+        "options": {}
+      },
+      "contact_ratio_100": {
+        "model_arrays": [
+          "geom_solref"
+        ],
+        "options": {}
+      },
+      "dynamic_friction_proxy": {
+        "model_arrays": [],
+        "options": {}
+      }
+    },
+    "independent_validation": "Inspector /root/engine_audit independently passed16profiles x2env x2resets at same helper SHA; analyst reported baseline reproduced22 historical NPZ arrays exactly. Those reports remain their owners evidence."
+  },
+  "conclusions": "Approved16 helper is implemented, CPU-validated and frozen at346fba2cbb04b0588656b16c20e82781726b64d7f78452fe01b8eac323c18e94. Ready for coordinator-scheduled treatment evaluation. This is implemented/offline-tested code, not measured checkpoint improvement or real-bike fidelity.",
+  "uncertainty_and_risks": [
+    "Process-local class/module patches are intended for sequential isolated evaluator processes, not concurrent threads. Restoration does not retroactively revert already-created models.",
+    "Near-hard impedance retains regularization/creep. NoSlip acts globally on contact and joint friction. Integrator/solver/iteration/contact changes are sensitivity proxies, not matched PhysX internals.",
+    "Dynamic proxy uses one sampled coefficient in MuJoCo; it does not model separate static/dynamic regimes. Native evaluator generic limitations text still says dynamic draw not applied, so campaign applied-material metadata is authoritative for this profile.",
+    "Cylinder geometry compilation legitimately changes bounds/mesh tables/name offsets/dof_length, while frame/inertial/joint/controller/reset checks pass.",
+    "USD inertia conversion, body angular damping and float32 control remain deferred; no RK4, new training, GPU job, ROS node or motor operation was started."
+  ],
+  "handoff": {
+    "analyst": "Use frozen PROFILES / patched_v2_environment(profile) API; save yielded records after evaluator finishes; preserve helper hash in each run. Evaluate50100 DRpure64 seed42 native1200/50/200 unchanged gains/actions. Additional deferred profiles require explicit coordinator assignment and separate revision.",
+    "inspector": "Same helper hash independently audited; focused validation artifact available for final audit closure.",
+    "summarizer": "C2/helperC3 passed; screen and cross-engine/heldout/global criteria must use analyst evidence, never promote smoke to performance.",
+    "recorder": "Record only coordinator-accepted material result, with frozen helper/test evidence separated from policy scores."
+  },
+  "next_action": "MuJoCo analyst executes coordinator-approved16-profile screen; root alone judges further iteration or global completion."
+}

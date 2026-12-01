@@ -1,0 +1,12 @@
+# Project roles are discovered from .codex/agents/*.toml.
+# The root session is the coordinator; this limit excludes that session.
+model = "gpt-6.1-sol"
+model_reasoning_effort = "xhigh"
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 7
+default_subagent_model = "gpt-6.1-sol"
+default_subagent_reasoning_effort = "xhigh"
+
+# Subagents use GPT-6.1 Sol / xhigh; permissions and tools inherit from the session.

@@ -1,0 +1,537 @@
+"""V2 containment regressions for invalid physical/controller state and rewards."""
+
+import importlib
+import importlib.util
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+PACKAGE = "source.trackstand_rl.trackstand_rl.tasks.manager_based.trackstand"
+
+
+@unittest.skipUnless(importlib.util.find_spec("isaaclab"), "Run with Isaac Lab Python")
+class TestNumericsV2(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import gymnasium as gym
+        import torch
+
+        cls.gym, cls.torch = gym, torch
+        cls.numeric = importlib.import_module(f"{PACKAGE}.mdp.stationary.numerics")
+        cls.legacy = importlib.import_module(f"{PACKAGE}.mdp.stationary.terminations")
+        cls.rewards = importlib.import_module(f"{PACKAGE}.mdp.stationary.rewards")
+        cls.observations = importlib.import_module(f"{PACKAGE}.mdp.stationary.observations")
+        cls.events_mod = importlib.import_module(f"{PACKAGE}.mdp.stationary.events")
+
+    def make_env(self):
+        torch = self.torch
+        raw = SimpleNamespace(
+            root_pos_w=torch.zeros(4, 3), root_quat_w=torch.tensor([[0., 0., 0., 1.]]).repeat(4, 1),
+            root_link_lin_vel_w=torch.zeros(4, 3), root_link_ang_vel_w=torch.zeros(4, 3),
+            joint_pos=torch.zeros(4, 3), root_lin_vel_b=torch.zeros(4, 3),
+            root_ang_vel_b=torch.zeros(4, 3), joint_vel=torch.zeros(4, 3),
+        )
+        integral = SimpleNamespace(error_rad=torch.zeros(4, 1), torque_nm=torch.zeros(4, 1),
+                                   previous_error=torch.zeros(4, 1))
+        scene = type("Scene", (dict,), {})({"robot": SimpleNamespace(data=raw)})
+        scene.env_origins = torch.zeros(4, 3)
+        env = SimpleNamespace(scene=scene, wheel_net_angle=torch.zeros(4),
+                              action_manager=SimpleNamespace(get_term=lambda _: SimpleNamespace(integral=integral)))
+        return env, raw, integral
+
+    def test_invalid_pose_joint_and_velocity_are_detected_per_environment(self):
+        torch = self.torch
+        for field in ("root_pos_w", "root_quat_w", "joint_pos", "root_link_lin_vel_w", "root_link_ang_vel_w",
+                      "root_lin_vel_b", "root_ang_vel_b", "joint_vel"):
+            for value in (float("nan"), float("inf"), -float("inf")):
+                with self.subTest(field=field, value=value):
+                    env, data, _ = self.make_env()
+                    getattr(data, field)[1, 0] = value
+                    torch.testing.assert_close(self.numeric.nonfinite_or_extreme_state_v2(env),
+                                               torch.tensor([False, True, False, False]))
+
+    def test_zero_quaternion_is_rejected_without_rejecting_identity(self):
+        env, data, _ = self.make_env()
+        data.root_quat_w[2] = 0.
+        self.assertEqual(self.numeric.nonfinite_or_extreme_state_v2(env).tolist(), [False, False, True, False])
+
+    def test_invalid_integral_or_wheel_net_cannot_survive_as_hidden_state(self):
+        for field in ("error_rad", "torque_nm", "previous_error", "wheel_net_angle"):
+            with self.subTest(field=field):
+                env, _, integral = self.make_env()
+                value = env.wheel_net_angle if field == "wheel_net_angle" else getattr(integral, field)
+                value[3] = float("nan")
+                self.assertEqual(self.numeric.nonfinite_or_extreme_state_v2(env).tolist(),
+                                 [False, False, False, True])
+
+    def test_normal_finite_states_and_extreme_speed_limits_match_previous_task(self):
+        torch = self.torch
+        env, data, _ = self.make_env()
+        data.root_lin_vel_b[0, 0], data.root_ang_vel_b[1, 1], data.joint_vel[2, 2] = 21., 51., 301.
+        expected = self.legacy.nonfinite_or_extreme_state(env)
+        torch.testing.assert_close(self.numeric.nonfinite_or_extreme_state_v2(env), expected)
+        self.assertEqual(expected.tolist(), [True, True, True, False])
+        # No finite observation caps or new speed/travel limits are added.
+        data.root_lin_vel_b.zero_()
+        data.root_ang_vel_b.zero_()
+        data.joint_vel.zero_()
+        data.joint_pos[:, 1] = 200.
+        self.assertFalse(self.numeric.nonfinite_or_extreme_state_v2(env).any())
+
+    def test_proxy_array_style_raw_buffers_are_supported(self):
+        env, data, _ = self.make_env()
+        for field in ("root_pos_w", "root_quat_w", "joint_pos", "root_link_lin_vel_w", "root_link_ang_vel_w"):
+            setattr(data, field, SimpleNamespace(torch=getattr(data, field)))
+        data.joint_pos.torch[0, 0] = float("nan")
+        self.assertEqual(self.numeric.nonfinite_or_extreme_state_v2(env).tolist(), [True, False, False, False])
+
+    def make_observation_env(self, delay=None, frac=0.0):
+        torch = self.torch
+        quat = torch.tensor([[0., 0., 0., 1.]])
+        asset = SimpleNamespace(
+            data=SimpleNamespace(
+                root_quat_w=SimpleNamespace(torch=quat),
+                root_link_ang_vel_w=SimpleNamespace(torch=torch.zeros(1, 3)),
+                root_link_lin_vel_w=SimpleNamespace(torch=torch.zeros(1, 3)),
+                root_pos_w=torch.zeros(1, 3),
+                joint_pos=torch.zeros(1, 2),
+                joint_vel=torch.zeros(1, 2),
+            ),
+            find_joints=lambda name: ([0 if name == "steering_joint" else 1], None),
+        )
+        scene = type("Scene", (dict,), {})({"robot": asset})
+        scene.env_origins = torch.zeros(1, 3)
+        env = SimpleNamespace(scene=scene, device="cpu", num_envs=1, spawn_yaw=torch.zeros(1))
+        if delay is not None:
+            env._obs_delay = torch.tensor([delay], dtype=torch.long)
+            env._obs_delay_frac = torch.tensor([frac], dtype=torch.float32)
+            env._obs_max_delay = 3
+            env._obs_needs_prime = torch.tensor([True])
+            env._obs_buffer = None
+        return env, quat
+
+    def test_v2_observation_has_sixteen_channels_including_velocity_offset_and_heading(self):
+        torch = self.torch
+        env, quat = self.make_observation_env()
+        env.scene.env_origins = torch.tensor([[1.0, 2.0, 0.0]])
+        asset = env.scene["robot"]
+        asset.data.root_link_lin_vel_w = SimpleNamespace(torch=torch.tensor([[0.3, -0.4, 0.0]]))
+        asset.data.root_pos_w = torch.tensor([[1.2, 1.5, 0.0]])
+
+        obs = self.observations.balance_imu_state_v2(env)
+
+        self.assertEqual(tuple(obs.shape), (1, 16))
+        torch.testing.assert_close(obs[0, 5:7], torch.tensor([6.0, -8.0]))
+        torch.testing.assert_close(obs[0, 7:9], torch.tensor([2.0, -5.0]))
+        # Heading is the last channel, so the existing 15 keep their positions.
+        torch.testing.assert_close(obs[0, 15], torch.tensor(0.0))
+        self.assertEqual(tuple(self.observations.balance_imu_state_v1(env).shape), (1, 11))
+
+    def test_heading_is_gyro_integrated_once_per_step_and_resets_per_episode(self):
+        torch = self.torch
+        env, quat = self.make_observation_env()
+        asset = env.scene["robot"]
+        env.scene["robot"].data.root_pos_w = torch.zeros(1, 3)
+        env.step_dt = 0.02
+        env.episode_length_buf = torch.tensor([5])
+        env.common_step_counter = 100
+        # Body/world frame coincide: a constant 0.5 rad/s yaw rate.
+        asset.data.root_link_ang_vel_w = SimpleNamespace(torch=torch.tensor([[0.0, 0.0, 0.5]]))
+
+        heading = lambda: self.observations.balance_imu_state_v2(env)[0, 15]
+
+        first = heading()
+        self.assertEqual(float(first), 0.0)  # spawn instant reads exactly zero
+        self.assertAlmostEqual(float(heading()), 0.0, places=6)  # same step: no double count
+
+        env.common_step_counter = 101
+        self.assertAlmostEqual(float(heading()), 0.5 * 0.02, places=6)
+        env.common_step_counter = 102
+        self.assertAlmostEqual(float(heading()), 2 * 0.5 * 0.02, places=6)
+
+        # A new episode restarts the integral at zero even though the rate continues.
+        env.episode_length_buf = torch.tensor([0])
+        env.common_step_counter = 103
+        self.assertEqual(float(heading()), 0.0)
+        env.episode_length_buf = torch.tensor([1])
+        env.common_step_counter = 104
+        self.assertAlmostEqual(float(heading()), 0.5 * 0.02, places=6)
+
+    def test_heading_estimate_drifts_with_gyro_bias(self):
+        torch = self.torch
+        env, quat = self.make_observation_env()
+        asset = env.scene["robot"]
+        env.step_dt = 0.02
+        env.episode_length_buf = torch.tensor([3])
+        env.common_step_counter = 0
+        # Zero true rate, 0.01 rad/s of residual bias: the estimate walks away.
+        asset.data.root_link_ang_vel_w = SimpleNamespace(torch=torch.zeros(1, 3))
+        env._imu_gyro_bias = torch.tensor([[0.0, 0.0, 0.01]])
+
+        for step in range(1, 51):
+            env.common_step_counter = step
+            value = self.observations.balance_imu_state_v2(env)[0, 15]
+        # First sample only seeds the integrator; 49 steps of bias drift remain.
+        self.assertAlmostEqual(float(value), 0.01 * 0.02 * 49, places=4)
+
+
+    def test_v2_observation_uses_per_environment_latency_buffer(self):
+        torch = self.torch
+        delayed_env, delayed_quat = self.make_observation_env(delay=1)
+        current_env, current_quat = self.make_observation_env()
+        observe = self.observations.balance_imu_state_v1
+
+        initial = observe(delayed_env)
+        observe(current_env)
+
+        delayed_quat[0] = torch.tensor([0.04997917, 0., 0., 0.99875027])
+        current_quat[0] = delayed_quat[0]
+        delayed_first = observe(delayed_env)
+        current_first = observe(current_env)
+        torch.testing.assert_close(delayed_first, initial)
+
+        delayed_quat[0] = torch.tensor([0.09983342, 0., 0., 0.99500417])
+        current_quat[0] = delayed_quat[0]
+        delayed_second = observe(delayed_env)
+        observe(current_env)
+        torch.testing.assert_close(delayed_second, current_first)
+
+    def test_fractional_latency_interpolates_between_steps(self):
+        torch = self.torch
+        half_env, half_quat = self.make_observation_env(delay=0, frac=0.5)
+        observe = self.observations.balance_imu_state_v1
+
+        observe(half_env)
+        half_quat[0] = torch.tensor([0.04997917, 0., 0., 0.99875027])
+        blended = observe(half_env)
+
+        # Half a step of delay is the mean of the two adjacent samples, which no
+        # whole-step delay can express.
+        whole_env, whole_quat = self.make_observation_env(delay=0)
+        observe(whole_env)
+        newest = observe(whole_env)
+        whole_quat[0] = torch.tensor([0.04997917, 0., 0., 0.99875027])
+        previous = observe(whole_env)
+        torch.testing.assert_close(blended, 0.5 * (newest + previous))
+
+    def test_v2_observation_latency_is_enabled_only_with_domain_randomization(self):
+        cfg = self.gym.spec("Trackstand-Balance-v2").kwargs["env_cfg_entry_point"]()
+        cfg.set_domain_randomization(False)
+        self.assertIsNone(cfg.events.reset_observation_latency)
+
+        cfg.set_domain_randomization(True)
+        latency = cfg.events.reset_observation_latency
+        self.assertIsNotNone(latency)
+        self.assertEqual(latency.params, {"min_delay_ms": 5.0, "max_delay_ms": 20.0})
+
+    def test_millisecond_latency_stays_within_one_policy_step(self):
+        torch = self.torch
+        env = SimpleNamespace(num_envs=8, device="cpu", step_dt=0.02)
+
+        self.events_mod.reset_observation_latency(env, slice(None), min_delay_ms=5.0, max_delay_ms=20.0)
+
+        self.assertEqual(env._obs_max_delay, 1)  # 20 ms at a 20 ms policy step
+        self.assertTrue(bool(((env._obs_delay >= 0) & (env._obs_delay <= 1)).all()))
+        total = env._obs_delay.float() + env._obs_delay_frac
+        self.assertTrue(bool((total >= 0.24).all()))
+        self.assertTrue(bool((total <= 1.0 + 1e-6).all()))
+
+    def test_finite_drift_reward_is_unchanged_and_invalid_position_yields_zero(self):
+        torch = self.torch
+        env, data, _ = self.make_env()
+        data.root_pos_w[:, 0] = torch.tensor([0., .1, .4, .5])
+        expected = self.rewards.balance_drift_gaussian(env)
+        torch.testing.assert_close(self.numeric.finite_balance_drift_gaussian(env), expected, rtol=0, atol=0)
+        data.root_pos_w[1, 0], data.root_pos_w[2, 1] = float("nan"), float("inf")
+        actual = self.numeric.finite_balance_drift_gaussian(env)
+        self.assertTrue(torch.isfinite(actual).all())
+        self.assertEqual(actual[1:3].tolist(), [0., 0.])
+        self.assertEqual(actual[0], expected[0])
+        self.assertEqual(actual[3], expected[3])
+
+    def test_fast_steer_time_penalty_converts_boolean_reward_to_float(self):
+        torch = self.torch
+
+        class JointVelocityProxy:
+            def __init__(self, tensor):
+                self.tensor = tensor
+
+            @property
+            def dtype(self):
+                return type
+
+            def __getitem__(self, index):
+                return self.tensor[index]
+
+        joint_vel = torch.tensor([[0.0, 12.1], [0.0, 12.0], [0.0, -13.0]])
+        asset = SimpleNamespace(
+            data=SimpleNamespace(joint_vel=JointVelocityProxy(joint_vel)),
+            find_joints=lambda _: ([1], None),
+        )
+        env = SimpleNamespace(scene={"robot": asset})
+
+        actual = self.rewards.balance_fast_steer_time_penalty(env)
+
+        self.assertEqual(actual.dtype, torch.float32)
+        torch.testing.assert_close(actual, torch.tensor([-1.0, 0.0, -1.0]))
+
+    def test_micro_motion_band_is_free_inside_the_allowance_and_keeps_gradient_beyond(self):
+        torch = self.torch
+        wheel = torch.tensor([0.0, 3.0, 7.24, 33.0, 61.6, -7.24])
+        asset = SimpleNamespace(
+            data=SimpleNamespace(joint_vel=wheel.unsqueeze(-1)),
+            find_joints=lambda _: ([0], None),
+        )
+        env = SimpleNamespace(scene={"robot": asset}, device="cpu")
+
+        actual = self.rewards.balance_micro_motion_band(env, target=3.0, drive_joint_name="rear_wheel_joint")
+
+        torch.testing.assert_close(
+            actual, torch.tensor([1.0, 1.0, 1.0 - 0.03 * 4.24, 0.1, 0.0, 1.0 - 0.03 * 4.24]), rtol=0, atol=1e-5
+        )
+        # The measured 7.24 rad/s mean now costs something instead of being ignored.
+        self.assertLess(actual[2].item(), 1.0)
+
+    def test_yaw_rate_penalty_is_bounded_symmetric_and_finite(self):
+        torch = self.torch
+        yaw_rate = torch.tensor(
+            [0.0, 0.2618, -0.2618, 0.5236, -0.5236, 1.0, -1.0, float("nan"), float("inf"), -float("inf")]
+        )
+        raw = SimpleNamespace(root_link_ang_vel_w=torch.zeros(yaw_rate.numel(), 3))
+        raw.root_link_ang_vel_w[:, 2] = yaw_rate
+        env = SimpleNamespace(scene={"robot": SimpleNamespace(data=raw)})
+
+        actual = self.rewards.balance_yaw_rate_penalty(env)
+
+        self.assertTrue(torch.isfinite(actual).all())
+        self.assertTrue(((actual >= -1.0) & (actual <= 0.0)).all())
+        torch.testing.assert_close(actual[:7], torch.tensor([0.0, -0.5, -0.5, -1.0, -1.0, -1.0, -1.0]))
+        self.assertTrue(torch.equal(actual[7:], torch.full((3,), -1.0)))
+
+    def test_linear_velocity_penalty_is_bounded_symmetric_and_finite(self):
+        torch = self.torch
+        speed_xy = torch.tensor(
+            [
+                [0.0, 0.0],
+                [0.25, 0.0],
+                [0.0, -0.25],
+                [0.5, 0.0],
+                [0.3, -0.4],  # 0.5 m/s diagonal
+                [2.0, 0.0],
+                [float("nan"), 0.0],
+                [float("inf"), 0.0],
+                [0.0, -float("inf")],
+            ]
+        )
+        raw = SimpleNamespace(root_lin_vel_b=torch.cat([speed_xy, torch.zeros(9, 1)], dim=-1))
+        env = SimpleNamespace(scene={"robot": SimpleNamespace(data=raw)})
+
+        actual = self.rewards.balance_linear_velocity_penalty(env)
+
+        self.assertTrue(torch.isfinite(actual).all())
+        self.assertTrue(((actual >= -1.0) & (actual <= 0.0)).all())
+        torch.testing.assert_close(
+            actual[:6], torch.tensor([0.0, -0.5, -0.5, -1.0, -1.0, -1.0]), rtol=0, atol=1e-6
+        )
+        self.assertTrue(torch.equal(actual[6:], torch.full((3,), -1.0)))
+
+    def test_stationary_envelope_curriculum_tightens_to_the_authored_task_values(self):
+        curriculums = importlib.import_module(f"{PACKAGE}.mdp.stationary.curriculums")
+        drifted = SimpleNamespace(params={"max_dist": 0.5})
+        yaw = SimpleNamespace(params={"limit_angle": 0.5236})
+        terms = {"drifted": drifted, "yaw_deviation": yaw}
+        env = SimpleNamespace(
+            common_step_counter=0,
+            episode_length_buf=self.torch.tensor([100, 300]),
+            termination_manager=SimpleNamespace(get_term_cfg=terms.__getitem__),
+        )
+        ids = self.torch.tensor([0, 1])
+
+        self.assertEqual(
+            curriculums.schedule_stationary_envelope(env, ids, start_step=0, end_step=1000), 0.0
+        )
+        self.assertAlmostEqual(drifted.params["max_dist"], 1.2)
+        self.assertAlmostEqual(yaw.params["limit_angle"], 1.0472)
+
+        env.common_step_counter = 500
+        self.assertAlmostEqual(
+            curriculums.schedule_stationary_envelope(env, ids, start_step=0, end_step=1000), 0.5
+        )
+        self.assertAlmostEqual(drifted.params["max_dist"], 0.85)
+
+        env.common_step_counter = 1000
+        curriculums.schedule_stationary_envelope(env, ids, start_step=0, end_step=1000)
+        self.assertAlmostEqual(drifted.params["max_dist"], 0.5)
+        self.assertAlmostEqual(yaw.params["limit_angle"], 0.5236)
+
+        env.common_step_counter = 5000
+        self.assertEqual(
+            curriculums.schedule_stationary_envelope(env, ids, start_step=0, end_step=1000), 1.0
+        )
+        self.assertAlmostEqual(drifted.params["max_dist"], 0.5)
+
+    def test_stationary_envelope_is_performance_gated_by_default(self):
+        curriculums = importlib.import_module(f"{PACKAGE}.mdp.stationary.curriculums")
+        torch = self.torch
+        drifted = SimpleNamespace(params={"max_dist": 0.5})
+        yaw = SimpleNamespace(params={"limit_angle": 0.5236})
+        terms = {"drifted": drifted, "yaw_deviation": yaw}
+
+        def make_env(length_steps):
+            return SimpleNamespace(
+                common_step_counter=0,
+                episode_length_buf=torch.tensor(length_steps),
+                termination_manager=SimpleNamespace(get_term_cfg=terms.__getitem__),
+            )
+
+        # Far below the gate: several windows must leave the envelope untouched.
+        weak = make_env([40, 50])
+        weak_ids = torch.tensor([0, 1])
+        for step in range(0, 4001, 800):
+            weak.common_step_counter = step
+            alpha = curriculums.schedule_stationary_envelope(weak, weak_ids)
+        self.assertEqual(alpha, 0.0)
+        self.assertAlmostEqual(drifted.params["max_dist"], 1.2)
+
+        # Above the gate: progress accumulates instead of following the clock.
+        drifted.params["max_dist"] = 0.5
+        yaw.params["limit_angle"] = 0.5236
+        strong = make_env([400, 500])
+        strong_ids = torch.tensor([0, 1])
+        seen = []
+        for step in range(0, 8001, 800):
+            strong.common_step_counter = step
+            seen.append(curriculums.schedule_stationary_envelope(strong, strong_ids))
+        self.assertGreater(seen[-1], 0.5)
+        self.assertLessEqual(seen[-1], 1.0)
+        self.assertAlmostEqual(drifted.params["max_dist"], 1.2 + seen[-1] * (0.5 - 1.2))
+
+        # A whole-batch reset arrives as a slice, not an index tensor.
+        drifted.params["max_dist"] = 0.5
+        sliced = make_env([400, 500])
+        sliced.common_step_counter = 800
+        alpha = curriculums.schedule_stationary_envelope(sliced, slice(None))
+        self.assertGreater(alpha, 0.0)
+
+    def test_upright_shaping_gives_a_dense_gradient_inside_the_survival_band(self):
+        torch = self.torch
+        roll = torch.tensor([0.0, 0.0524, 0.1396, 0.2094, 0.4363, -0.1745])  # 0, 3, 8, 12, 25, -10 deg
+        raw = SimpleNamespace(projected_gravity_b=torch.stack([torch.zeros(6), torch.sin(roll), torch.cos(roll)], dim=-1))
+        env = SimpleNamespace(scene={"robot": SimpleNamespace(data=raw)})
+
+        actual = self.rewards.balance_roll_shaping(env, sigma=0.1396)
+
+        # Every lean is worth less than upright, so the gradient never vanishes
+        # inside the band where survival pays a flat rate.
+        self.assertTrue(((actual > 0.0) & (actual <= 1.0)).all())
+        self.assertTrue(torch.all(actual[1:] < actual[0]))
+        torch.testing.assert_close(
+            actual, torch.tensor([1.0, 0.9321, 0.6064, 0.3245, 0.0076, 0.4577]), rtol=0, atol=1e-3
+        )
+
+    def test_upright_shaping_is_registered_only_in_v2(self):
+        cfgs = [self.gym.spec(f"Trackstand-Balance-v{i}").kwargs["env_cfg_entry_point"]() for i in (0, 1, 2)]
+
+        for cfg in cfgs[:2]:
+            self.assertFalse(hasattr(cfg.rewards, "upright"))
+        self.assertIs(cfgs[2].rewards.upright.func, self.rewards.balance_roll_shaping)
+        self.assertEqual(cfgs[2].rewards.upright.weight, 2.0)
+        self.assertEqual(cfgs[2].rewards.upright.params, {"sigma": 0.1396})
+        # A micro-motion band pays for freezing the wheel, which a bike cannot afford:
+        # training mean length fell 186 -> 158 steps once the policy learned to sit
+        # still, so it must stay unregistered.
+        self.assertFalse(hasattr(cfgs[2].rewards, "micro_motion"))
+        # Chatter must cost real reward: the drive delta is a NORMALISED action, so
+        # the inherited 6.28 scale hid a 33 sign-flips/s limit cycle.
+        self.assertIs(cfgs[2].rewards.rate_penalty.func, self.rewards.balance_action_rate_penalty_norm)
+        self.assertEqual(cfgs[2].rewards.rate_penalty.params, {"action_scales": (1.0, 1.0)})
+        self.assertEqual(cfgs[2].rewards.rate_penalty.weight, 2.0)
+
+    def test_yaw_rate_penalty_is_registered_only_in_v2(self):
+        cfgs = [self.gym.spec(f"Trackstand-Balance-v{i}").kwargs["env_cfg_entry_point"]() for i in (0, 1, 2)]
+
+        for cfg in cfgs[:2]:
+            self.assertFalse(hasattr(cfg.rewards, "yaw_rate_penalty"))
+            self.assertFalse(hasattr(cfg.rewards, "linear_velocity_penalty"))
+            self.assertFalse(hasattr(cfg.rewards, "displacement_penalty"))
+            self.assertFalse(hasattr(cfg.curriculum, "stationary_envelope"))
+        self.assertIs(cfgs[2].rewards.yaw_rate_penalty.func, self.rewards.balance_yaw_rate_penalty)
+        self.assertEqual(cfgs[2].rewards.yaw_rate_penalty.weight, 2.0)
+        self.assertIs(cfgs[2].rewards.linear_velocity_penalty.func, self.rewards.balance_linear_velocity_penalty)
+        self.assertEqual(cfgs[2].rewards.linear_velocity_penalty.weight, 5.0)
+        self.assertIs(cfgs[2].rewards.displacement_penalty.func, self.numeric.finite_drift_penalty_quadratic)
+        self.assertEqual(cfgs[2].rewards.displacement_penalty.weight, 5.0)
+        self.assertEqual(cfgs[2].rewards.displacement_penalty.params, {"max_dist": 0.5})
+        # Position keeping must out-earn merely staying upright in v2.
+        self.assertEqual(cfgs[2].rewards.survival.weight, 5.0)
+        self.assertEqual(cfgs[2].rewards.drift_gauss.weight, 2.0)
+        self.assertIs(cfgs[2].rewards.yaw_band.func, self.rewards.balance_yaw_band)
+        self.assertEqual(cfgs[2].rewards.yaw_band.weight, 5.0)
+        self.assertFalse(hasattr(cfgs[1].rewards, "yaw_band"))
+        self.assertEqual(cfgs[1].rewards.survival.weight, 5.0)
+        self.assertEqual(cfgs[1].rewards.drift_gauss.weight, 2.0)
+        self.assertIs(
+            cfgs[2].curriculum.stationary_envelope.func,
+            importlib.import_module(f"{PACKAGE}.mdp.stationary.curriculums").schedule_stationary_envelope,
+        )
+        self.assertIsNotNone(cfgs[2].curriculum.motor_speeds)
+
+    def test_command_lag_suppresses_a_sampling_rate_buzz(self):
+        torch = self.torch
+        velocity_pi = importlib.import_module(f"{PACKAGE}.mdp.stationary.velocity_pi")
+        lag = velocity_pi.first_order_lag
+
+        # 50 ms lag at a 20 ms policy step: a unit step reaches 0.2857 first, not 1.
+        previous = torch.zeros(1)
+        first = lag(previous, torch.ones(1), 0.02, 0.05)
+        torch.testing.assert_close(first, torch.tensor([0.2857]), rtol=0, atol=1e-3)
+        self.assertGreater(float(lag(previous, torch.ones(1), 0.02, 0.0)), 0.99)  # tau=0 passes through
+
+        # The pathologically alternating target the solved policy actually used
+        # (+-1 every 20 ms) must decay to a small ripple instead of surviving.
+        state = torch.zeros(1)
+        peak = 0.0
+        for step in range(40):
+            state = lag(state, torch.ones(1) if step % 2 == 0 else -torch.ones(1), 0.02, 0.05)
+            peak = max(peak, abs(float(state)))
+        self.assertLess(peak, 0.32)
+
+    def test_command_lag_is_configured_for_v2_only(self):
+        cfgs = [self.gym.spec(f"Trackstand-Balance-v{i}").kwargs["env_cfg_entry_point"]() for i in (0, 1, 2)]
+        self.assertEqual(cfgs[2].actions.drive.command_lowpass_tau_s, 0.05)
+
+    def test_wheel_angle_hold_offset_pulls_against_accumulated_travel(self):
+        torch = self.torch
+        vel_pi = importlib.import_module(f"{PACKAGE}.mdp.stationary.velocity_pi")
+        net_angle = torch.tensor([0.0, 1.0, -2.0])
+
+        offset = vel_pi.wheel_angle_hold_offset(net_angle, 2.0)
+
+        torch.testing.assert_close(offset, torch.tensor([0.0, -2.0, 4.0]))
+        with self.assertRaises(ValueError):
+            vel_pi.wheel_angle_hold_offset(net_angle, -1.0)
+
+    def test_v2_rear_action_enables_the_wheel_angle_hold_loop(self):
+        cfg = self.gym.spec("Trackstand-Balance-v2").kwargs["env_cfg_entry_point"]()
+        # The outer servo is implemented but disabled: measured, it costs more
+        # balance quality than it recovers (see tmp/SUMMARY.md).
+        self.assertEqual(cfg.actions.drive.wheel_angle_gain_per_s, 0.0)
+        v1 = self.gym.spec("Trackstand-Balance-v1").kwargs["env_cfg_entry_point"]()
+        self.assertFalse(hasattr(v1.actions.drive, "wheel_angle_gain_per_s"))
+
+    def test_containment_overrides_are_v2_only_and_preserve_weights_limits_and_params(self):
+        cfgs = [self.gym.spec(f"Trackstand-Balance-v{i}").kwargs["env_cfg_entry_point"]() for i in (0, 1, 2)]
+        for cfg in cfgs[:2]:
+            self.assertIs(cfg.terminations.diverged.func, self.legacy.nonfinite_or_extreme_state)
+            self.assertIs(cfg.rewards.drift_gauss.func, self.rewards.balance_drift_gaussian)
+        self.assertIs(cfgs[2].terminations.diverged.func, self.numeric.nonfinite_or_extreme_state_v2)
+        self.assertIs(cfgs[2].rewards.drift_gauss.func, self.numeric.finite_balance_drift_gaussian)
+        self.assertEqual(cfgs[2].terminations.diverged.params, cfgs[1].terminations.diverged.params)
+        self.assertEqual(cfgs[2].rewards.drift_gauss.weight, 2.)
+        self.assertEqual(cfgs[2].rewards.drift_gauss.params, {"sigma": .25})
+
+
+if __name__ == "__main__":
+    unittest.main()

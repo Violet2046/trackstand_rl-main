@@ -1,0 +1,51 @@
+# Python environment and caches
+.venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Local scratch: experiment helper scripts and session artifacts live here only.
+/tmp/
+
+# Training and evaluation output (checkpoints, tensorboard events, eval dumps).
+**/logs/
+**/reports/
+**/outputs/
+*.pt
+*.ckpt
+*.npz
+*.npy
+events.out.tfevents.*
+
+# Large generated or third-party binaries: research PDFs, installers, CAD archives,
+# vendor toolchains, recorded bags and MuJoCo dumps. They stay on disk.
+isaaclab_train/papers/*.pdf
+mujoco_sim2sim/MJMODEL.TXT
+# Course hardware materials: third-party installers, ESP-IDF build trees and CAD
+# archives (748 MB, plus paths Windows cannot even open). Kept on disk, not in git.
+tsinghua_bike_project/assign_2_Hardwares/
+tsinghua_bike_project/assign_3_Assemble/assign_3_Assemble/bike model.STEP
+tsinghua_bike_project/**/*.zip
+tsinghua_bike_project/**/*.rar
+tsinghua_bike_project/**/*.7z
+tsinghua_bike_project/**/*.cab
+tsinghua_bike_project/**/*.msi
+tsinghua_bike_project/**/*.exe
+tsinghua_bike_project/**/*.STEP
+tsinghua_bike_project/**/*.stp
+tsinghua_bike_project/**/*.pdf
+tsinghua_bike_project/assign_3_Assemble/assign_3_Assemble/bike model.STEP
+tsinghua_bike_project/rosbags/
+rosbags/
+*.mcap
+*.img.zst
+*.bag
+
+# Generated deployment analysis data (keep locally).
+/deploy/experiments/
+
+# Downloaded documentation tool and reproducible HTML output.
+/doorstop/
+/docs/deployment_validation/html/

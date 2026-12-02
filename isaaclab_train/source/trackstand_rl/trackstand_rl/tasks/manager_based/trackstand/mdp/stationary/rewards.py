@@ -196,6 +196,33 @@ def balance_yaw_band(
     return 1.0 - tail_slope * excess
 
 
+def balance_wheel_slip_penalty(
+    env: ManagerBasedRLEnv,
+    wheel_radius_m: float = 0.1028,
+    speed_limit: float = 0.10,
+    drive_joint_name: str = "rear_wheel_joint",
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """``-(|omega*r - v_forward| / speed_limit)^2`` clamped at 1: pay for spinning only.
+
+    Rolling contact means the tyre's surface speed equals the bike's forward speed. The
+    solved v2 policy instead alternated the wheel target every other 20 ms step (42 Hz)
+    and broke traction 16-18% of the time with up to 0.62 m/s of slip while the frame
+    never moved faster than 0.014 m/s -- it was burning friction instead of rolling.
+    A human trackstand rolls: the bike creeps a few centimetres fore and aft at well
+    under 1 Hz. Charging only the EXCESS over the travel speed leaves that rock free.
+    """
+    if wheel_radius_m <= 0.0 or speed_limit <= 0.0:
+        raise ValueError("wheel_radius_m and speed_limit must be positive")
+    asset = env.scene[asset_cfg.name]
+    idx = asset.find_joints(drive_joint_name)[0][0]
+    surface = asset.data.joint_vel[:, idx] * wheel_radius_m
+    travel = asset.data.root_lin_vel_b[:, 0]
+    slip = surface - travel
+    finite = torch.where(torch.isfinite(slip), slip, torch.full_like(slip, speed_limit))
+    return -(finite.abs() / speed_limit).clamp(max=1.0) ** 2
+
+
 def balance_heading_penalty_quadratic(
     env: ManagerBasedRLEnv,
     limit_angle: float = 0.5236,  # rad, the yaw_deviation reset

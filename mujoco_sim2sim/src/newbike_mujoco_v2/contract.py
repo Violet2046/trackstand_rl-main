@@ -20,7 +20,10 @@ CONTROL_DT = 0.02
 DECIMATION = 24
 MAX_STEPS = 1500
 SPAWN_Z = -0.016
-STEER_SCALE = STEER_POSITION_LIMIT = 1.57
+# 45 deg: the human/robot trackstand steering angle (Huang 2012), not the 90 deg
+# servo range that lets the bike rest against a sideways front wheel.
+STEER_POSITION_LIMIT = 0.7854
+STEER_SCALE = 1.57  # normalized action -> radians; the clip above bounds the target
 DRIVE_SCALE = 61.6  # Target velocity, rad/s per normalized rear action.
 DRIVE_EFFORT_LIMIT = 6.28
 STEER_EFFORT_LIMIT = 5.6

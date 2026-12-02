@@ -452,6 +452,9 @@ class TestNumericsV2(unittest.TestCase):
         self.assertIs(cfgs[2].rewards.heading_penalty.func, self.rewards.balance_heading_penalty_quadratic)
         self.assertEqual(cfgs[2].rewards.heading_penalty.weight, 5.0)
         self.assertEqual(cfgs[2].rewards.heading_penalty.params, {"limit_angle": 0.5236})
+        self.assertIs(cfgs[2].rewards.wheel_slip.func, self.rewards.balance_wheel_slip_penalty)
+        self.assertEqual(cfgs[2].rewards.wheel_slip.weight, 5.0)
+        self.assertEqual(cfgs[2].rewards.wheel_slip.params, {"wheel_radius_m": 0.1028, "speed_limit": 0.10})
         self.assertFalse(hasattr(cfgs[1].rewards, "yaw_band"))
         self.assertEqual(cfgs[1].rewards.survival.weight, 5.0)
         self.assertEqual(cfgs[1].rewards.drift_gauss.weight, 2.0)
@@ -479,6 +482,35 @@ class TestNumericsV2(unittest.TestCase):
         self.assertAlmostEqual(penalty_for(0.9), -1.0, places=3)  # clamped beyond it
         # 20 deg costs 0.13*(5.0*0.02)=0.013 per step here, versus 0.0006 from the band.
         self.assertLess(penalty_for(0.3491), -0.4)
+
+    def test_wheel_slip_penalty_charges_spin_but_not_rolling(self):
+        torch = self.torch
+        radius, limit = 0.1028, 0.10
+        # 2 rad/s at r=0.1028 is 0.2056 m/s of surface speed.
+        wheel_vel = torch.tensor([[2.0], [2.0], [2.0], [-0.05 / radius]])
+        travel = torch.tensor([[0.2056], [0.0], [-0.2056], [-0.05]])
+        asset = SimpleNamespace(
+            data=SimpleNamespace(joint_vel=wheel_vel, root_lin_vel_b=torch.cat([travel, torch.zeros(4, 2)], dim=-1)),
+            find_joints=lambda _: ([0], None),
+        )
+        env = SimpleNamespace(scene={"robot": asset})
+
+        actual = self.rewards.balance_wheel_slip_penalty(
+            env, wheel_radius_m=radius, speed_limit=limit, drive_joint_name="rear_wheel_joint"
+        )
+
+        self.assertAlmostEqual(float(actual[0]), 0.0, places=5)  # rolling: surface == travel
+        self.assertAlmostEqual(float(actual[1]), -1.0, places=5)  # spinning in place: full slip
+        self.assertAlmostEqual(float(actual[2]), -1.0, places=5)  # doubled slip distance
+        # Rolling backwards is still rolling: 0.05 m/s and 0.5 rad/s agree.
+        self.assertAlmostEqual(float(actual[3]), 0.0, places=5)
+
+    def test_v2_steering_is_limited_to_the_human_trackstand_angle(self):
+        cfgs = [self.gym.spec(f"Trackstand-Balance-v{i}").kwargs["env_cfg_entry_point"]() for i in (0, 1, 2)]
+        # v1 keeps the full +-90 deg servo; v2 mirrors the 45 deg the literature uses.
+        self.assertEqual(cfgs[1].actions.steering.scale, 1.57)
+        self.assertEqual(cfgs[2].actions.steering.scale, 0.7854)
+        self.assertEqual(cfgs[2].actions.steering.clip, {"steering_joint": (-0.7854, 0.7854)})
 
     def test_command_lag_suppresses_a_sampling_rate_buzz(self):
         torch = self.torch

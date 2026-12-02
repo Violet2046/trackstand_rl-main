@@ -36,11 +36,13 @@ from ..mdp.stationary.rewards import (
     balance_linear_velocity_penalty,
     balance_roll_shaping,
     balance_survival_reward_binary,
+    balance_wheel_slip_penalty,
     balance_yaw_band,
     balance_yaw_rate_penalty,
 )
 from ..mdp.stationary.velocity_pi import IntegralJointVelocityActionCfg
 from .trackstand_rl_env_cfg import TrackstandRLCurriculumsCfg
+from ..mdp.stationary.actions import SlewLimitedJointPositionActionCfg
 from .trackstand_rl_env_cfg_v1 import (
     TrackstandRLActionsCfgV1,
     TrackstandRLEnvCfgV1,
@@ -60,11 +62,28 @@ DRIVE_WHEEL_ANGLE_GAIN_PER_S = 0.0
 # 50 ms (2.5 policy steps) kills the measured 24.9 Hz wheel-speed buzz while leaving a
 # 1 s trackstand rock untouched.
 DRIVE_COMMAND_TAU_S = 0.05
+# Human/robot trackstand steering angle: Huang 2012 holds the bar at a fixed 45 deg and
+# drives the wheel through it; a rider does the same. 90 deg would let the bike lean on
+# a nearly sideways front wheel instead of trackstanding.
+STEER_LIMIT_RAD = 0.7854
 
 
 @configclass
 class TrackstandRLActionsCfgV2(TrackstandRLActionsCfgV1):
     """Keep v1 steering; change only the rear action from effort to velocity."""
+
+    # 45 deg, not 90: the human/robot trackstand mechanism is a FIXED ~45 deg steering
+    # angle that turns fore-aft motion into lateral correction (Huang 2012 used exactly
+    # 45 deg; a real rider holds the bar at ~45 deg). At +-90 deg the solver lets the
+    # bike rest against a nearly sideways front wheel instead, and the policy settles
+    # into a 76 deg lean-against-it solution with the rear wheel frozen.
+    steering = SlewLimitedJointPositionActionCfg(
+        asset_name="robot",
+        joint_names=["steering_joint"],
+        scale=STEER_LIMIT_RAD,
+        clip={"steering_joint": (-STEER_LIMIT_RAD, STEER_LIMIT_RAD)},
+        max_target_velocity_rad_s=23.9,
+    )
 
     drive = IntegralJointVelocityActionCfg(
         asset_name="robot",
@@ -149,9 +168,18 @@ class TrackstandRLRewardsCfgV2(TrackstandRLRewardsCfgV1):
     )
     yaw_band = RewardTermCfg(func=balance_yaw_band, weight=5.0, params={"band": 0.1})
     # The band's linear tail is far too weak where the failure happens: see
-    # balance_heading_penalty_quadratic. Full weight at the 30 deg reset.
+    # balance_heading_penalty_quadratic. Full weight at the 30 deg reset. A weight of
+    # 10 was tried with the 45 deg bar and made the MuJoCo replay WORSE (73/83% ->
+    # 58/63%): the bar, not the reward, is what limits heading authority there.
     heading_penalty = RewardTermCfg(
         func=balance_heading_penalty_quadratic, weight=5.0, params={"limit_angle": 0.5236}
+    )
+    # Measured on the solved policy: 42 Hz wheel-target alternation, traction broken
+    # 16-18% of the time with up to 0.62 m/s of slip while the frame moved at
+    # 0.014 m/s. A human trackstand rolls, it does not spin. Rolling contact costs
+    # nothing here, so the fore-aft rock stays free.
+    wheel_slip = RewardTermCfg(
+        func=balance_wheel_slip_penalty, weight=5.0, params={"wheel_radius_m": 0.1028, "speed_limit": 0.10}
     )
     yaw_rate_penalty = RewardTermCfg(func=balance_yaw_rate_penalty, weight=2.0)
     linear_velocity_penalty = RewardTermCfg(func=balance_linear_velocity_penalty, weight=5.0)

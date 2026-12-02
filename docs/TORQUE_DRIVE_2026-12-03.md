@@ -1,4 +1,4 @@
-﻿
+
 ## 2026-12-03 — torque channel (`feature/torque-drive`): Isaac 100%, MuJoCo 78% and why
 
 Branch `feature/torque-drive`, off `489b7013`. Wang 2024's point is that the trackstand

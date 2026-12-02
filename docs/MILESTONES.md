@@ -81,7 +81,7 @@ MuJoCo per seed (64 episodes each): 96.9% / 87.5% / 95.3% / 84.6% for seeds
 
 
 
-## 2026-12-03 ? torque channel: Isaac 100%, MuJoCo 78.1%, root cause identified
+## 2026-12-03 — torque channel: Isaac 100%, MuJoCo 78.1%, root cause identified
 
 Branch `feature/torque-drive`. The rear channel is a 50-Hz normalised torque
 (`[-1,1]*6.28 N m`) written straight to a zero-stiffness/zero-damping actuator on both

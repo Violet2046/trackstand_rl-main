@@ -1,7 +1,7 @@
 """Trackstand-Balance-v2 task contract in MuJoCo (not a PhysX emulator).
 
-50-Hz observations/policy/slew/reward/terminations, 200-Hz rear integral and
-1200-Hz physics/explicit PD by default. Passive mechanical losses are separate.
+50-Hz observations/policy/slew/reward/terminations, a 50-Hz rear TORQUE action and
+1200-Hz physics/explicit steering PD by default. Passive mechanical losses are separate.
 The parallel v1 files remain untouched; engine-level approximations remain.
 """
 
@@ -12,7 +12,6 @@ import mujoco
 import numpy as np
 
 from . import contract as c
-from .control import VelocityIntegral
 
 
 def _rot_matrix(q):
@@ -85,11 +84,8 @@ class BikeBalanceEnv:
     def __init__(self, scene_path=None, scene_xml=None, seed=0, enable_dr=False, model=None,
                  friction_buckets=None, velocity_limit_mode="project", physics_hz=None):
         self.physics_dt, self.decimation = c.physics_timing(physics_hz)
-        self.integral_decimation = round(1.0 / (c.DRIVE_INTEGRAL_RATE_HZ * self.physics_dt))
-        self.integral_dt = self.integral_decimation * self.physics_dt
-        self.integral = VelocityIntegral(c.DRIVE_INTEGRAL_GAIN)
         self._physics_steps = 0
-        self._drive_cmd = self._previous_rear_position = 0.0
+        self._drive_cmd = self._drive_torque = self._previous_rear_position = 0.0
         if model is not None:
             self.model = copy.copy(model)
         elif scene_xml is not None:
@@ -259,8 +255,7 @@ class BikeBalanceEnv:
         self._steer_cmd = float(np.clip(d.qpos[self._steer_qadr], -c.STEER_POSITION_LIMIT, c.STEER_POSITION_LIMIT))
         self.wheel_net_angle = 0.
         self._previous_rear_position = float(d.qpos[self._rear_qadr])
-        self._drive_cmd = 0.0
-        self.integral.reset()
+        self._drive_cmd = self._drive_torque = 0.0
         self._physics_steps = 0
         self.raw_action[:], self._prev_action[:] = 0., 0.
         self.computed_torque[:], self.applied_torque[:], self.physics_torques[:] = 0., 0., 0.
@@ -272,6 +267,7 @@ class BikeBalanceEnv:
         self.termination_flags = dict.fromkeys(c.TERMINATIONS, False)
         mujoco.mj_forward(self.model, d)
         return self.observe()
+
 
     def _base_quat(self):
         adr = self._base_qposadr
@@ -355,26 +351,21 @@ class BikeBalanceEnv:
         desired = float(np.clip(action[0]*np.float32(c.STEER_SCALE), -c.STEER_POSITION_LIMIT, c.STEER_POSITION_LIMIT))
         delta = np.clip(desired-self._steer_cmd, -c.STEER_SLEW_RATE*self.CTRL_DT, c.STEER_SLEW_RATE*self.CTRL_DT)
         self._steer_cmd += float(delta)
-        # Mirror Isaac's outer wheel-angle servo: the inner velocity loop only holds
-        # the commanded speed, and the policy keeps a small forward bias that would
-        # otherwise integrate into translation.
-        requested = float(np.clip(
-            action[1]*np.float32(c.DRIVE_SCALE) - c.WHEEL_ANGLE_GAIN_PER_S*self.wheel_net_angle,
-            -c.DRIVE_SPEED_LIMIT, c.DRIVE_SPEED_LIMIT))
-        # Same 50 ms first-order lag the Isaac action term applies: the policy is
-        # trained with it, and the pre-smoothing policy used the missing lag to buzz
-        # the wheel at half the sampling rate.
-        alpha = self.CTRL_DT / (c.DRIVE_COMMAND_TAU_S + self.CTRL_DT)
-        self._drive_cmd += alpha * (requested - self._drive_cmd)
+        # Torque channel (Wang 2024): the action IS the rear-wheel torque, exactly as
+        # the Isaac JointEffortAction writes it. No velocity target, no PI, no command
+        # lag -- a velocity loop would reject the micro-forces a trackstand needs.
+        # Unclipped, exactly like Isaac's JointEffortAction: the actuator clamp below
+        # is the only effort limit, so a saturated policy and a saturating actuator
+        # cannot diverge.
+        self._drive_torque = float(action[1]*np.float32(c.DRIVE_SCALE))
+        self._drive_cmd = float(self.data.qvel[self._rear_dof])
         d, m = self.data, self.model
         for sub in range(self.decimation):
-            error = self._drive_cmd - d.qvel[self._rear_dof]
-            if self._physics_steps % self.integral_decimation == 0:
-                self.integral.update(error, self.integral_dt, self.kd[1], self._limits[1])
+            error = 0.0
             self._physics_steps += 1
             self.computed_torque[:] = (
                 self.kp[0]*(self._steer_cmd-d.qpos[self._steer_qadr])-self.kd[0]*d.qvel[self._steer_dof],
-                self.kd[1]*error + self.integral.torque_nm,
+                self._drive_torque,
             )
             self.applied_torque[:] = np.clip(self.computed_torque, -self._limits, self._limits)
             if not self.motors_enabled:
@@ -386,7 +377,7 @@ class BikeBalanceEnv:
             mujoco.mj_step(m, d)
             self._accumulate_heading()
             self.physics_torques[sub] = d.actuator_force[self._acts]
-            self.physics_drive_integral_nm[sub] = self.integral.torque_nm
+            self.physics_drive_integral_nm[sub] = 0.0
             # MuJoCo hinge qpos is already cumulative. Direct physics-step
             # displacement is equivalent to unwrapping PhysX's 4pi branch;
             # never derive this counter from a delayed endpoint velocity.
@@ -444,8 +435,7 @@ class BikeBalanceEnv:
         # Isaac's root_lin_vel_b alias means ROOT-COM velocity in actor axes.
         linear = rotation.T @ com_velocity_w
         joints = d.qvel[[self._steer_dof, self._rear_dof, self._front_dof]]
-        state = np.concatenate((d.qpos, d.qvel, [self.wheel_net_angle, self.integral.error_rad,
-                                                 self.integral.torque_nm, self.integral.previous_error]))
+        state = np.concatenate((d.qpos, d.qvel, [self.wheel_net_angle, self._drive_torque]))
         diverged = not np.isfinite(state).all() or bool(np.all(q == 0.))
         diverged |= (np.linalg.norm(linear) > c.MAX_LINEAR_SPEED or np.linalg.norm(angular) > c.MAX_ANGULAR_SPEED
                      or np.max(np.abs(joints)) > c.MAX_JOINT_SPEED)

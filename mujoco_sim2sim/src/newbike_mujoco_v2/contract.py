@@ -24,20 +24,19 @@ SPAWN_Z = -0.016
 # servo range that lets the bike rest against a sideways front wheel.
 STEER_POSITION_LIMIT = 0.7854
 STEER_SCALE = 1.57  # normalized action -> radians; the clip above bounds the target
-DRIVE_SCALE = 61.6  # Target velocity, rad/s per normalized rear action.
-DRIVE_EFFORT_LIMIT = 6.28
+# Torque channel (Wang 2024): the rear action is a normalized TORQUE, exactly as the
+# Isaac JointEffortAction writes it. There is no velocity target, no PI and no command
+# lag; a velocity loop would reject the micro-forces a trackstand is built from.
+DRIVE_ACTION = "torque"
+PHYSICS_RATE_MULTIPLE_HZ = 200.0  # retained diagnostic tick rate; the drive no longer has a sub-tick loop
+DRIVE_SCALE = 6.28  # N m per normalized rear action
+DRIVE_EFFORT_LIMIT = DRIVE_TORQUE_LIMIT = 6.28
 STEER_EFFORT_LIMIT = 5.6
 STEER_SPEED_LIMIT = STEER_SLEW_RATE = 23.9
 FAST_STEER_SPEED_THRESHOLD = 12.0
-DRIVE_SPEED_LIMIT = 61.6
+DRIVE_SPEED_LIMIT = 61.6  # datalog/limit reference only; the torque channel has no target
 STEER_KP, STEER_KD = 10.0, 0.2
-DRIVE_KP, DRIVE_KD = 0.0, 0.30  # Position Kp=0; velocity P=0.30 N m s/rad.
-DRIVE_INTEGRAL_GAIN = 3.3  # N m/rad of integrated velocity error.
-DRIVE_INTEGRAL_RATE_HZ = 200.0
-WHEEL_ANGLE_GAIN_PER_S = 0.0
-# First-order lag on the commanded wheel speed; kills the 24.9 Hz command buzz
-# that the Isaac policy used before this contract change.
-DRIVE_COMMAND_TAU_S = 0.05  # Outer position servo on accumulated wheel angle; see SUMMARY (0 is best measured).
+DRIVE_KP, DRIVE_KD = 0.0, 0.0  # pure torque source; the drive PI belonged to the velocity channel
 STEER_FRICTION = 0.046036056104
 STEER_VISCOUS_FRICTION = 0.000910713492
 DRIVE_FRICTION = 0.106
@@ -67,7 +66,7 @@ DR_OBS_DELAY_MIN_MS, DR_OBS_DELAY_MAX_MS = 5.0, 20.0
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_MJCF = REPO_ROOT / "mujoco_sim2sim/models/trackstand_rl_0916_bike/trackstand_rl_0916.xml"
 DEFAULT_CHECKPOINT = (
-    REPO_ROOT / "isaaclab_train/logs/rsl_rl/trackstand_rl_v2_rsl/2026-12-01_05-36-07_obs15_long/model_11246.pt"
+    REPO_ROOT / "isaaclab_train/logs/rsl_rl/trackstand_rl_v2_rsl/2026-12-02_18-25-59_torque45_b/model_18650.pt"
 )
 
 
@@ -80,10 +79,10 @@ def physics_timing(physics_hz=None):
     """
     hz = 1.0 / PHYSICS_DT if physics_hz is None else float(physics_hz)
     steps = hz * CONTROL_DT
-    integral_steps = hz / DRIVE_INTEGRAL_RATE_HZ
-    if (not math.isfinite(steps) or integral_steps < 1
+    sub_ticks = hz / PHYSICS_RATE_MULTIPLE_HZ
+    if (not math.isfinite(steps) or sub_ticks < 1
             or not math.isclose(steps, round(steps), rel_tol=0., abs_tol=1e-9)
-            or not math.isclose(integral_steps, round(integral_steps), rel_tol=0., abs_tol=1e-9)):
+            or not math.isclose(sub_ticks, round(sub_ticks), rel_tol=0., abs_tol=1e-9)):
         raise ValueError("--physics_hz must be a positive multiple of 200 Hz (for example 800, 1200, 1600)")
     decimation = round(steps)
     return CONTROL_DT / decimation, decimation

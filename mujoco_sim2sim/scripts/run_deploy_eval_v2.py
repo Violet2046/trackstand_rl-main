@@ -113,8 +113,8 @@ def main():
             env.model.body_inertia[env.model.body("base_link").id] *= args.base_inertia
             env.refresh_dr_nominal()
     print(f"[INFO] {c.TASK}, {policy.backend}: {policy.path}", flush=True)
-    print(f"[INFO] policy=50 Hz, physics/PD={args.physics_hz:g} Hz, rear I=200 Hz; "
-          f"{substeps} physics / 4 integral updates per policy step", flush=True)
+    print(f"[INFO] policy=50 Hz, physics/PD={args.physics_hz:g} Hz, rear torque={c.DRIVE_SCALE:g} N m/action; "
+          f"{substeps} physics substeps per policy step", flush=True)
     print(f"[INFO] {args.num_envs} envs, seed={args.seed}, DR={args.dr}; terms={sorted(first.enabled_terms)}", flush=True)
     print(f"[WARN] speed mode={args.velocity_limit_mode}: not a native PhysX-equivalent soft constraint", flush=True)
     if args.steps != c.MAX_STEPS or args.base_inertia != 1. or args.physics_hz != 1. / c.PHYSICS_DT:
@@ -122,10 +122,10 @@ def main():
     observations = group.reset()
     completed = np.zeros(args.num_envs, dtype=int)
     records, episode_records, resets = [], [], []
-    trace_names = ("observation", "raw_action", "held_steering_target_rad", "held_drive_target_rad_s",
+    trace_names = ("observation", "raw_action", "held_steering_target_rad", "held_drive_torque_nm",
                    "position_rad", "velocity_rad_s", "physics_motor_torque_nm", "physics_computed_torque_nm",
-                   "physics_drive_integral_nm", "physics_drive_velocity_rad_s", "physics_drive_error_rad_s",
-                   "drive_integral_nm", "reward", "termination_flags", "active_mask")
+                   "physics_drive_velocity_rad_s", "physics_drive_error_rad_s",
+                   "reward", "termination_flags", "active_mask")
     traces = {name: [] for name in trace_names}
     started, step = time.monotonic(), 0
     while step < budget:
@@ -142,15 +142,13 @@ def main():
             observations[i], done[i] = group.envs[i].step(actions[i], observe_terminal=False)
         values = dict(
             held_steering_target_rad=[env._steer_cmd for env in group.envs],
-            held_drive_target_rad_s=[env._drive_cmd for env in group.envs],
+            held_drive_torque_nm=[env._drive_torque for env in group.envs],
             position_rad=[env.data.qpos[[env._steer_qadr, env._rear_qadr]].copy() for env in group.envs],
             velocity_rad_s=[env.data.qvel[env._dofs].copy() for env in group.envs],
             physics_motor_torque_nm=[env.physics_torques.copy() for env in group.envs],
             physics_computed_torque_nm=[env.physics_computed_torques.copy() for env in group.envs],
-            physics_drive_integral_nm=[env.physics_drive_integral_nm.copy() for env in group.envs],
             physics_drive_velocity_rad_s=[env.physics_drive_velocity_rad_s.copy() for env in group.envs],
             physics_drive_error_rad_s=[env.physics_drive_error_rad_s.copy() for env in group.envs],
-            drive_integral_nm=[env.integral.torque_nm for env in group.envs],
             reward=[env.last_reward for env in group.envs],
             termination_flags=[[env.termination_flags[name] for name in c.TERMINATIONS] for env in group.envs],
         )
@@ -174,9 +172,9 @@ def main():
     np.savez_compressed(base+"_evaluation.npz", **arrays, motor_order=np.array(["steering", "rear"]),
                         termination_names=np.array(c.TERMINATIONS), reset_events=np.asarray(resets).reshape(-1, 2),
                         control_dt_s=c.CONTROL_DT, physics_dt_s=first.physics_dt, decimation=first.decimation,
-                        drive_integral_rate_hz=c.DRIVE_INTEGRAL_RATE_HZ)
+                        drive_torque_scale_nm=c.DRIVE_SCALE)
     timing = dict(policy_hz=50., physics_hz=args.physics_hz, pd_hz=args.physics_hz,
-                  integral_hz=c.DRIVE_INTEGRAL_RATE_HZ, decimation=substeps)
+                  decimation=substeps)
     write_metrics_log(records, base+"_summary.log", args.num_envs, timing=timing)
     _plot_episode_length_distribution(records, base, policy.path, args.dr)
     tau = arrays["physics_motor_torque_nm"][:, :, -1, ::-1]

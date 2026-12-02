@@ -31,7 +31,13 @@ class TestWheelNetV2(unittest.TestCase):
         env._is_closed = True
         position = torch.tensor([[0., 0.], [1., 0.], [-1., 0.], [2., 0.]])
         env._drive_idx = 0
-        env.scene = {"robot": SimpleNamespace(root_view=SimpleNamespace(get_dof_positions=lambda: position))}
+        # The same POST_PHYSICS_STEP callback integrates the heading, so the robot stub
+        # needs the upright quaternion and zero body rates it reads.
+        data = SimpleNamespace(root_quat_w=SimpleNamespace(torch=torch.tensor([[1., 0., 0., 0.]]).repeat(4, 1)),
+                               root_link_ang_vel_w=SimpleNamespace(torch=torch.zeros(4, 3)))
+        env._heading_est = torch.zeros(4)
+        env.scene = {"robot": SimpleNamespace(root_view=SimpleNamespace(get_dof_positions=lambda: position),
+                                              data=data)}
         env._wheel_net_tracker = self.Tracker(position[:, 0])
         env.wheel_net_angle = env._wheel_net_tracker.angle_rad
         env.spawn_yaw = torch.tensor([.1, .2, .3, .4])

@@ -16,16 +16,16 @@ def nonfinite_or_extreme_state_v2(
     max_joint_vel: float = 300.0,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> torch.Tensor:
-    """Retain velocity limits and also reject invalid pose, joints and PI memory.
+    """Retain velocity limits and also reject invalid pose and joint state.
 
     Sanitizing the policy observation alone does not repair invalid physical
     state. These checks run before the manager resets the affected environments.
+    The drive action is a torque source with no memory of its own, so the only
+    extra state a reset has to invalidate is the wheel-angle counter.
     """
     bad = nonfinite_or_extreme_state(env, max_lin_vel, max_ang_vel, max_joint_vel, asset_cfg)
     data = env.scene[asset_cfg.name].data
-    integral = env.action_manager.get_term("drive").integral
-    for state in (data.root_pos_w, data.root_quat_w, data.root_link_lin_vel_w, data.root_link_ang_vel_w, data.joint_pos,
-                  integral.error_rad, integral.torque_nm, integral.previous_error):
+    for state in (data.root_pos_w, data.root_quat_w, data.root_link_lin_vel_w, data.root_link_ang_vel_w, data.joint_pos):
         value = getattr(state, "torch", state)
         bad |= ~torch.isfinite(value).all(dim=-1)
     quat = getattr(data.root_quat_w, "torch", data.root_quat_w)

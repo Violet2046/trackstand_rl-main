@@ -1,4 +1,4 @@
-"""Focused v2 PI timing, state, action-contract and environment regressions."""
+"""Focused v2 timing, state, torque-action-contract and environment regressions."""
 
 import importlib.util
 import json
@@ -102,65 +102,66 @@ class V2EnvironmentTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 c.physics_timing(hz)
 
-    def test_24_pd_and_four_integral_ticks_per_target(self):
+    def test_24_pd_substeps_carry_one_constant_torque_target(self):
         env = first_env()
-        with patch("newbike_mujoco_v2.env.mujoco.mj_step"), patch.object(
-                env.integral, "update", wraps=env.integral.update) as update:
-            env.step([1., 1. / c.DRIVE_SCALE])
-        self.assertEqual(update.call_count, 4)
+        with patch("newbike_mujoco_v2.env.mujoco.mj_step"):
+            env.step([1., .5])
         self.assertEqual(env._physics_steps, 24)
         self.assertAlmostEqual(env._steer_cmd, .478)
-        expected_i = np.repeat(np.arange(4) * .005 * env._drive_cmd * 3.3, 6)
-        np.testing.assert_allclose(env.physics_drive_integral_nm, expected_i)
-        np.testing.assert_allclose(env.physics_computed_torques[:, 1], .3 * env._drive_cmd + expected_i)
+        self.assertAlmostEqual(env._drive_torque, .5 * c.DRIVE_SCALE, places=6)
+        self.assertEqual(env.physics_computed_torques.shape, (24, 2))
+        np.testing.assert_allclose(env.physics_computed_torques[:, 1], env._drive_torque)
 
-    def test_velocity_scale_and_post_pi_effort_clip(self):
+    def test_torque_scale_and_effort_clip(self):
         env = first_env()
-        with patch("newbike_mujoco_v2.env.mujoco.mj_step"), patch.object(c, "DRIVE_COMMAND_TAU_S", 0.):
+        with patch("newbike_mujoco_v2.env.mujoco.mj_step"):
             env.step([0., 2.])
-            self.assertEqual(env._drive_cmd, float(np.float32(61.6)))
-            self.assertTrue(np.all(env.physics_computed_torques[:, 1] > 6.28))
-            self.assertEqual(env.applied_torque[1], 6.28)
+            # The action is a normalised torque: 2.0 * 6.28 N m is commanded but the
+            # actuator clamp decides what the joint actually receives.
+            self.assertAlmostEqual(env._drive_torque, 2. * c.DRIVE_SCALE, places=6)
+            self.assertTrue(np.all(env.physics_computed_torques[:, 1] > c.DRIVE_EFFORT_LIMIT))
+            self.assertEqual(env.applied_torque[1], c.DRIVE_EFFORT_LIMIT)
+            env.step([0., .5])
+            self.assertAlmostEqual(env.applied_torque[1], .5 * c.DRIVE_SCALE, places=6)
             env.step([0., -2.])
-            self.assertEqual(env._drive_cmd, float(np.float32(-61.6)))
-            self.assertEqual(env.applied_torque[1], -6.28)
+            self.assertEqual(env.applied_torque[1], -c.DRIVE_EFFORT_LIMIT)
 
-    def test_passive_losses_are_separate_from_velocity_p(self):
+    def test_passive_losses_are_separate_from_the_torque_source(self):
         env = first_env()
         np.testing.assert_allclose(env.model.dof_damping[env._dofs], [c.STEER_VISCOUS_FRICTION, 0.])
         np.testing.assert_allclose(env.model.dof_frictionloss[env._dofs], [c.STEER_FRICTION, .106])
         np.testing.assert_array_equal(env.kp, [10., 0.])
-        np.testing.assert_array_equal(env.kd, [.2, .3])
+        # No rear velocity gain: a damping term would rebuild the retired velocity loop.
+        np.testing.assert_array_equal(env.kd, [.2, 0.])
         env.data.qvel[env._rear_dof] = 1.
-        with patch("newbike_mujoco_v2.env.mujoco.mj_step"), patch.object(c, "DRIVE_COMMAND_TAU_S", 0.):
-            env.step([0., 1. / c.DRIVE_SCALE])
-        self.assertLess(abs(env.applied_torque[1]), 1e-6)
+        with patch("newbike_mujoco_v2.env.mujoco.mj_step"):
+            env.step([0., 0.])
+        self.assertLess(abs(env.applied_torque[1]), 1e-9)
 
-    def test_reset_clears_held_commands_integral_and_rotation_reference(self):
+    def test_reset_clears_held_commands_and_rotation_reference(self):
         env = first_env()
         with patch("newbike_mujoco_v2.env.mujoco.mj_step"):
             env.step([1., .01])
-        self.assertNotEqual(env.integral.torque_nm, 0.)
+        self.assertNotEqual(env._drive_torque, 0.)
         env.data.qpos[env._rear_qadr] = 100.
         env.wheel_net_angle = 100.
         obs = env.reset()
-        self.assertFalse(env.integral.initialized)
-        self.assertEqual(env.integral.torque_nm, 0.)
-        self.assertEqual((env._drive_cmd, env._steer_cmd, env.wheel_net_angle, env._previous_rear_position),
-                         (0., 0., 0., 0.))
+        self.assertEqual(env._drive_torque, 0.)
+        self.assertEqual((env._drive_cmd, env._drive_torque, env._steer_cmd, env.wheel_net_angle,
+                          env._previous_rear_position), (0., 0., 0., 0., 0.))
         np.testing.assert_array_equal(env.data.ctrl, 0.)
         np.testing.assert_array_equal(
             obs, [0., -1., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 1., 0.]
         )
 
-    def test_drive_command_follows_the_configured_first_order_lag(self):
+    def test_torque_action_reaches_the_joint_without_command_lag(self):
         env = first_env()
-        env._drive_cmd = 0.0
-        # One 20 ms step at tau = 50 ms reaches 0.2857 of a full-scale request.
-        env.step([0., 1.])
-        expected = c.CONTROL_DT / (c.DRIVE_COMMAND_TAU_S + c.CONTROL_DT)
-        self.assertAlmostEqual(env._drive_cmd, expected * c.DRIVE_SPEED_LIMIT, delta=1e-5)
-        self.assertLess(abs(env._drive_cmd), 0.35 * c.DRIVE_SPEED_LIMIT)
+        with patch("newbike_mujoco_v2.env.mujoco.mj_step"):
+            env.step([0., .2])
+            # A velocity channel needed a 50 ms low-pass to stop the command buzz; a
+            # torque channel must deliver the policy's force immediately.
+            self.assertAlmostEqual(env._drive_torque, .2 * c.DRIVE_SCALE, places=6)
+            self.assertAlmostEqual(env.physics_computed_torques[0, 1], .2 * c.DRIVE_SCALE, places=6)
 
     def test_same_step_wheel_net_crossing_from_position_not_endpoint_velocity(self):
         env = first_env()
@@ -233,16 +234,16 @@ class V2EnvironmentTests(unittest.TestCase):
         for _ in range(3):
             for env in group.envs:
                 np.testing.assert_array_equal(env.kp, [10., 0.])
-                np.testing.assert_array_equal(env.kd, [.2, .3])
+                np.testing.assert_array_equal(env.kd, [.2, 0.])
                 self.assertEqual(env.dr["drive_kv_scale"], 1.)
                 env.reset()
         self.assertFalse(np.array_equal(group.envs[0].dr["mass_scale"], group.envs[1].dr["mass_scale"]))
-        group.envs[1].integral.torque_nm = .2
+        group.envs[1]._drive_torque = .2
         group.envs[0].reset()
-        self.assertEqual(group.envs[1].integral.torque_nm, .2)
+        self.assertEqual(group.envs[1]._drive_torque, .2)
 
-    def test_invalid_pose_pi_and_counter_detected_and_reward_finite(self):
-        for field in ("root_pos", "joint_pos", "quat", "integral", "wheel_net"):
+    def test_invalid_pose_torque_and_counter_detected_and_reward_finite(self):
+        for field in ("root_pos", "joint_pos", "quat", "torque", "wheel_net"):
             with self.subTest(field=field):
                 env = first_env()
                 if field == "root_pos":
@@ -251,8 +252,8 @@ class V2EnvironmentTests(unittest.TestCase):
                     env.data.qpos[env._rear_qadr] = np.nan
                 elif field == "quat":
                     env.data.qpos[3:7] = 0.
-                elif field == "integral":
-                    env.integral.error_rad = np.inf
+                elif field == "torque":
+                    env._drive_torque = np.inf
                 else:
                     env.wheel_net_angle = np.nan
                 self.assertTrue(env._check_terminations())
@@ -268,7 +269,7 @@ class V2EnvironmentTests(unittest.TestCase):
         np.testing.assert_array_equal(env.data.ctrl, 0.)
         np.testing.assert_array_equal(env.applied_torque, 0.)
         env.reset()
-        self.assertEqual(env.integral.torque_nm, 0.)
+        self.assertEqual(env._drive_torque, 0.)
 
 
 class PolicyAndSamplingTests(unittest.TestCase):
@@ -281,20 +282,19 @@ class PolicyAndSamplingTests(unittest.TestCase):
         v1 = c.REPO_ROOT / "isaaclab_train/logs/rsl_rl/trackstand_rl_rsl/2026-10-21_00-41-38/model_75300.pt"
         if not v1.is_file():
             self.skipTest("Local v1 checkpoint not installed")
-        with self.assertRaisesRegex(ValueError, "not a v2"):
+        with self.assertRaisesRegex(ValueError, "not a torque channel"):
             validate_policy_contract(v1)
 
     def test_export_sidecar_and_hash_validation(self):
         with tempfile.TemporaryDirectory() as temporary:
             policy = Path(temporary) / "export.onnx"
             policy.write_bytes(b"fixture")
-            metadata = dict(task=c.TASK, drive_action="velocity", observations=list(c.OBSERVATIONS),
-                            drive_velocity_scale_rad_s=61.6, drive_velocity_p_nm_s_per_rad=.3,
-                            drive_integral_gain_nm_per_rad=3.3, drive_integral_rate_hz=200.,
-                            drive_effort_limit_nm=6.28)
+            metadata = dict(task=c.TASK, drive_action="torque", observations=list(c.OBSERVATIONS),
+                            drive_torque_scale_nm=c.DRIVE_SCALE,
+                            drive_effort_limit_nm=c.DRIVE_EFFORT_LIMIT)
             sidecar = policy.with_suffix(".contract.json")
             sidecar.write_text(json.dumps(metadata))
-            self.assertEqual(validate_policy_contract(policy)["drive_action"], "velocity")
+            self.assertEqual(validate_policy_contract(policy)["drive_action"], "torque")
             metadata["policy_sha256"] = "wrong"
             sidecar.write_text(json.dumps(metadata))
             with self.assertRaisesRegex(ValueError, "SHA256"):

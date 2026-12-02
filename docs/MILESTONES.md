@@ -80,3 +80,23 @@ MuJoCo per seed (64 episodes each): 96.9% / 87.5% / 95.3% / 84.6% for seeds
 (16) rather than heading (7). Full change list: `docs/CHANGES_2026-12-01.md`.
 
 
+
+## 2026-12-03 ? torque channel: Isaac 100%, MuJoCo 78.1%, root cause identified
+
+Branch `feature/torque-drive`. The rear channel is a 50-Hz normalised torque
+(`[-1,1]*6.28 N m`) written straight to a zero-stiffness/zero-damping actuator on both
+engines, replacing the velocity target with its 200 Hz PI.
+
+| checkpoint | Isaac timeout | Isaac roll RMS | MuJoCo timeout (64 eps/seed) | pooled |
+| --- | --- | --- | --- | --- |
+| `torque45_c/model_19549` | 98.4% | 1.94 deg | 80.3 / 76.5% (seeds 42/7) | -- |
+| `torque45_d/model_19999` | 100% | 1.94 deg | 77.6 / 81.8 / 76.1 / 73.5% | 77.2% (207/268) |
+| **`torque45_e/model_20449`** | **100%** | **1.96 deg** | **78.8 / 81.3 / 75.0 / 77.3%** | **78.1%** (203/260) |
+
+The 95% sim2sim target is NOT met. The residual is a single, fully characterised artefact:
+every MuJoCo failure is an 8-14 step `wheel_net` death in the first episode, during which
+the rear tyre carries no contact (count 0 for 5-10 steps) and the 3.3e-4 kg m^2 drive
+wheel free-spins to its 61.6 rad/s limit. MuJoCo ejects the pre-penetrated spawn pose
+(`v_z +0.53 m/s` after one step) where PhysX resolves the same penetration inside its
+solver. With the DR roll/roll-rate pulse forced to zero the same policy reaches 96.9%.
+Details, ruled-out hypotheses and the two remaining options: `docs/TORQUE_DRIVE_2026-12-03.md`.

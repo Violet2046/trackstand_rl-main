@@ -17,8 +17,10 @@ class TestNumericsV2(unittest.TestCase):
     def setUpClass(cls):
         import gymnasium as gym
         import torch
+        from isaaclab.envs.mdp.actions import JointEffortActionCfg
 
         cls.gym, cls.torch = gym, torch
+        cls.JointEffortActionCfg = JointEffortActionCfg
         cls.numeric = importlib.import_module(f"{PACKAGE}.mdp.stationary.numerics")
         cls.legacy = importlib.import_module(f"{PACKAGE}.mdp.stationary.terminations")
         cls.rewards = importlib.import_module(f"{PACKAGE}.mdp.stationary.rewards")
@@ -33,13 +35,10 @@ class TestNumericsV2(unittest.TestCase):
             joint_pos=torch.zeros(4, 3), root_lin_vel_b=torch.zeros(4, 3),
             root_ang_vel_b=torch.zeros(4, 3), joint_vel=torch.zeros(4, 3),
         )
-        integral = SimpleNamespace(error_rad=torch.zeros(4, 1), torque_nm=torch.zeros(4, 1),
-                                   previous_error=torch.zeros(4, 1))
         scene = type("Scene", (dict,), {})({"robot": SimpleNamespace(data=raw)})
         scene.env_origins = torch.zeros(4, 3)
-        env = SimpleNamespace(scene=scene, wheel_net_angle=torch.zeros(4),
-                              action_manager=SimpleNamespace(get_term=lambda _: SimpleNamespace(integral=integral)))
-        return env, raw, integral
+        env = SimpleNamespace(scene=scene, wheel_net_angle=torch.zeros(4))
+        return env, raw
 
     def test_invalid_pose_joint_and_velocity_are_detected_per_environment(self):
         torch = self.torch
@@ -47,28 +46,26 @@ class TestNumericsV2(unittest.TestCase):
                       "root_lin_vel_b", "root_ang_vel_b", "joint_vel"):
             for value in (float("nan"), float("inf"), -float("inf")):
                 with self.subTest(field=field, value=value):
-                    env, data, _ = self.make_env()
+                    env, data = self.make_env()
                     getattr(data, field)[1, 0] = value
                     torch.testing.assert_close(self.numeric.nonfinite_or_extreme_state_v2(env),
                                                torch.tensor([False, True, False, False]))
 
     def test_zero_quaternion_is_rejected_without_rejecting_identity(self):
-        env, data, _ = self.make_env()
+        env, data = self.make_env()
         data.root_quat_w[2] = 0.
         self.assertEqual(self.numeric.nonfinite_or_extreme_state_v2(env).tolist(), [False, False, True, False])
 
-    def test_invalid_integral_or_wheel_net_cannot_survive_as_hidden_state(self):
-        for field in ("error_rad", "torque_nm", "previous_error", "wheel_net_angle"):
-            with self.subTest(field=field):
-                env, _, integral = self.make_env()
-                value = env.wheel_net_angle if field == "wheel_net_angle" else getattr(integral, field)
-                value[3] = float("nan")
-                self.assertEqual(self.numeric.nonfinite_or_extreme_state_v2(env).tolist(),
-                                 [False, False, False, True])
+    def test_invalid_wheel_net_cannot_survive_as_hidden_state(self):
+        # The torque channel keeps no controller memory, so the wheel-angle counter is the
+        # only extra state a reset has to invalidate.
+        env, _ = self.make_env()
+        env.wheel_net_angle[3] = float("nan")
+        self.assertEqual(self.numeric.nonfinite_or_extreme_state_v2(env).tolist(), [False, False, False, True])
 
     def test_normal_finite_states_and_extreme_speed_limits_match_previous_task(self):
         torch = self.torch
-        env, data, _ = self.make_env()
+        env, data = self.make_env()
         data.root_lin_vel_b[0, 0], data.root_ang_vel_b[1, 1], data.joint_vel[2, 2] = 21., 51., 301.
         expected = self.legacy.nonfinite_or_extreme_state(env)
         torch.testing.assert_close(self.numeric.nonfinite_or_extreme_state_v2(env), expected)
@@ -81,7 +78,7 @@ class TestNumericsV2(unittest.TestCase):
         self.assertFalse(self.numeric.nonfinite_or_extreme_state_v2(env).any())
 
     def test_proxy_array_style_raw_buffers_are_supported(self):
-        env, data, _ = self.make_env()
+        env, data = self.make_env()
         for field in ("root_pos_w", "root_quat_w", "joint_pos", "root_link_lin_vel_w", "root_link_ang_vel_w"):
             setattr(data, field, SimpleNamespace(torch=getattr(data, field)))
         data.joint_pos.torch[0, 0] = float("nan")
@@ -220,7 +217,7 @@ class TestNumericsV2(unittest.TestCase):
 
     def test_finite_drift_reward_is_unchanged_and_invalid_position_yields_zero(self):
         torch = self.torch
-        env, data, _ = self.make_env()
+        env, data = self.make_env()
         data.root_pos_w[:, 0] = torch.tensor([0., .1, .4, .5])
         expected = self.rewards.balance_drift_gaussian(env)
         torch.testing.assert_close(self.numeric.finite_balance_drift_gaussian(env), expected, rtol=0, atol=0)
@@ -454,7 +451,15 @@ class TestNumericsV2(unittest.TestCase):
         self.assertEqual(cfgs[2].rewards.heading_penalty.params, {"limit_angle": 0.5236})
         self.assertIs(cfgs[2].rewards.wheel_slip.func, self.rewards.balance_wheel_slip_penalty)
         self.assertEqual(cfgs[2].rewards.wheel_slip.weight, 5.0)
-        self.assertEqual(cfgs[2].rewards.wheel_slip.params, {"wheel_radius_m": 0.1028, "speed_limit": 0.10})
+        self.assertEqual(cfgs[2].rewards.wheel_slip.params,
+                         {"wheel_radius_m": 0.1028, "speed_limit": 0.10, "max_ratio": 4.0})
+        # The wheel_net termination is a cliff with no gradient; the dense penalty must
+        # share its limit so both agree about where death is.
+        self.assertIs(cfgs[2].rewards.wheel_net_penalty.func, self.rewards.balance_wheel_net_angle_penalty)
+        self.assertEqual(cfgs[2].rewards.wheel_net_penalty.weight, 8.0)
+        self.assertEqual(cfgs[2].rewards.wheel_net_penalty.params, {"limit_angle": 7.2})
+        self.assertEqual(cfgs[2].terminations.wheel_net.params["limit_angle"], 7.2)
+        self.assertFalse(hasattr(cfgs[1].rewards, "wheel_net_penalty"))
         self.assertFalse(hasattr(cfgs[1].rewards, "yaw_band"))
         self.assertEqual(cfgs[1].rewards.survival.weight, 5.0)
         self.assertEqual(cfgs[1].rewards.drift_gauss.weight, 2.0)
@@ -532,9 +537,17 @@ class TestNumericsV2(unittest.TestCase):
             peak = max(peak, abs(float(state)))
         self.assertLess(peak, 0.32)
 
-    def test_command_lag_is_configured_for_v2_only(self):
+    def test_v2_drive_is_a_torque_channel(self):
         cfgs = [self.gym.spec(f"Trackstand-Balance-v{i}").kwargs["env_cfg_entry_point"]() for i in (0, 1, 2)]
-        self.assertEqual(cfgs[2].actions.drive.command_lowpass_tau_s, 0.05)
+        # Wang 2024: the trackstand mechanism lives at torque level. The action writes
+        # the effort directly, so no velocity target, no PI, no command lag.
+        self.assertTrue(cfgs[2].actions.drive.class_type.__name__.endswith("JointEffortAction"))
+        self.assertEqual(cfgs[2].actions.drive.scale, 6.28)
+        self.assertFalse(hasattr(cfgs[2].actions.drive, "command_lowpass_tau_s"))
+        self.assertFalse(hasattr(cfgs[2].actions.drive, "integral_gain_nm_per_rad"))
+        actuator = cfgs[2].scene.robot.actuators["drive"]
+        self.assertEqual(actuator.stiffness, 0.0)
+        self.assertEqual(actuator.damping, 0.0)  # pure torque: no hidden velocity loop
 
     def test_wheel_angle_hold_offset_pulls_against_accumulated_travel(self):
         torch = self.torch
@@ -547,13 +560,11 @@ class TestNumericsV2(unittest.TestCase):
         with self.assertRaises(ValueError):
             vel_pi.wheel_angle_hold_offset(net_angle, -1.0)
 
-    def test_v2_rear_action_enables_the_wheel_angle_hold_loop(self):
+    def test_v2_rear_action_has_no_outer_wheel_angle_servo(self):
         cfg = self.gym.spec("Trackstand-Balance-v2").kwargs["env_cfg_entry_point"]()
-        # The outer servo is implemented but disabled: measured, it costs more
-        # balance quality than it recovers (see tmp/SUMMARY.md).
-        self.assertEqual(cfg.actions.drive.wheel_angle_gain_per_s, 0.0)
-        v1 = self.gym.spec("Trackstand-Balance-v1").kwargs["env_cfg_entry_point"]()
-        self.assertFalse(hasattr(v1.actions.drive, "wheel_angle_gain_per_s"))
+        # The accumulated-wheel-angle servo belonged to the velocity channel; a torque
+        # action has no target to offset, so the knob must be gone rather than zero.
+        self.assertFalse(hasattr(cfg.actions.drive, "wheel_angle_gain_per_s"))
 
     def test_containment_overrides_are_v2_only_and_preserve_weights_limits_and_params(self):
         cfgs = [self.gym.spec(f"Trackstand-Balance-v{i}").kwargs["env_cfg_entry_point"]() for i in (0, 1, 2)]

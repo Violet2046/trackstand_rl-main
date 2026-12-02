@@ -65,7 +65,7 @@ def main():
     ap.add_argument("--output_dir", default=os.path.join(ROOT, "logs", "v2"))
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--physics_hz", type=float, default=None,
-                    help="Physics/PD Hz (default: 1200); multiple of 200; policy=50 Hz, rear integral=200 Hz.")
+                    help="Physics/PD Hz (default: 1200); multiple of 200; policy=50 Hz, rear torque action.")
     ap.add_argument("--num_envs", type=_positive_int, default=64,
                     help="Number of independent bikes shown in one viewer (default: 64); "
                          "use 1 for the original single-bike view. CPU physics, seeds seed+i.")
@@ -114,7 +114,7 @@ def main():
                                 velocity_limit_mode=args.velocity_limit_mode, physics_hz=args.physics_hz)
     group = ViewerEnvGroup(env, args.num_envs, args.seed)
     print(f"[INFO] policy={1.0/c.CONTROL_DT:g} Hz, physics/PD={args.physics_hz:g} Hz "
-          f"({substeps} substeps/policy step), rear integral={c.DRIVE_INTEGRAL_RATE_HZ:g} Hz")
+          f"({substeps} substeps/policy step), rear torque={c.DRIVE_SCALE:g} N m/action")
     if not np.isclose(physics_dt, c.PHYSICS_DT, rtol=0., atol=1e-12):
         print("[WARN] non-default physics/PD rate; Isaac v2 reference remains 1200 Hz")
     print(f"[INFO] environments: {args.num_envs}; independent seeds {args.seed}.."
@@ -225,8 +225,7 @@ def main():
         if ep_records:
             write_metrics_log(ep_records, out_base + "_summary.log", num_envs=args.num_envs,
                               timing=dict(policy_hz=1.0/c.CONTROL_DT, physics_hz=args.physics_hz,
-                                          pd_hz=args.physics_hz, integral_hz=c.DRIVE_INTEGRAL_RATE_HZ,
-                                          decimation=substeps))
+                                          pd_hz=args.physics_hz, decimation=substeps))
         _plot_episode_length_distribution(ep_records, out_base, loaded_policy_path, args.dr)
         if tau_eps:
             _plot_torque_traces(tau_eps, drive_lim, steer_lim, out_base)

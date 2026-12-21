@@ -6,6 +6,7 @@ import warp as wp
 import isaaclab.utils.math as math_utils
 from isaaclab.envs import ManagerBasedRLEnv
 
+from ..mdp.stationary.env_ids import normalize_env_ids
 from ..mdp.stationary.observations import (
     DEPLOY_VELOCITY_FILTER_TAU_S,
     DEPLOY_VELOCITY_GAIN,
@@ -77,7 +78,7 @@ class TrackstandRLEnvV2(TrackstandRLEnvV1):
         over each physics step.
         """
         self._odometry_tick += 1
-        if self._odometry_tick % self.decimation:
+        if self._odometry_tick % self.cfg.decimation:
             return
         dt = float(self.step_dt)
         raw = (self._odometry_gain * WHEEL_ROLLING_RADIUS_M * self._drive_velocity()).clamp(
@@ -110,8 +111,9 @@ class TrackstandRLEnvV2(TrackstandRLEnvV1):
             self._odometry_offset_m[env_ids] = 0.0
             if getattr(self.cfg, "domain_randomization", False):
                 low, high = ODOMETRY_GAIN_RANGE
+                ids = normalize_env_ids(self, env_ids)
                 self._odometry_gain[env_ids] = torch.empty(
-                    len(env_ids), device=self.device
+                    ids.numel(), device=self.device
                 ).uniform_(low, high)
             else:
                 self._odometry_gain[env_ids] = DEPLOY_VELOCITY_GAIN

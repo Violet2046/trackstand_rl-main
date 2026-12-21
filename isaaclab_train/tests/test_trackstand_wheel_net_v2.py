@@ -134,13 +134,14 @@ class TestWheelNetV2(unittest.TestCase):
         torch = self.torch
         observations = importlib.import_module(f"{PACKAGE}.mdp.stationary.observations")
         env = SimpleNamespace(
-            decimation=24, step_dt=24 / 1200.0, _odometry_tick=0,
+            cfg=SimpleNamespace(decimation=24), step_dt=24 / 1200.0, _odometry_tick=0,
             _odometry_gain=torch.full((2,), observations.DEPLOY_VELOCITY_GAIN),
             _odometry_velocity_m_s=torch.zeros(2), _odometry_offset_m=torch.zeros(2, 2),
             _heading_est=torch.zeros(2), _drive_velocity=lambda: torch.tensor([10.0, 0.0]),
         )
 
-        for _ in range(env.decimation):  # one policy interval
+        decimation = env.cfg.decimation
+        for _ in range(decimation):  # one policy interval
             self.Env._integrate_odometry(env)
 
         target = observations.DEPLOY_VELOCITY_GAIN * observations.WHEEL_ROLLING_RADIUS_M * 10.0
@@ -151,10 +152,33 @@ class TestWheelNetV2(unittest.TestCase):
         self.assertAlmostEqual(float(env._odometry_offset_m[0, 0]), 0.5 * alpha * target * env.step_dt, places=7)
         self.assertAlmostEqual(float(env._odometry_offset_m[0, 1]), 0.0, places=9)
 
-        for _ in range(env.decimation * 40):
+        for _ in range(decimation * 40):
             self.Env._integrate_odometry(env)
         self.assertAlmostEqual(float(env._odometry_velocity_m_s[0]), target, delta=target * 0.05)
         self.assertGreater(float(env._odometry_offset_m[0, 0]), 0.0)
+
+    def test_reset_resamples_the_odometry_gain_for_slice_and_index_ids(self):
+        torch = self.torch
+        observations = importlib.import_module(f"{PACKAGE}.mdp.stationary.observations")
+        env, _ = self.make_env()
+
+        class _Scene(dict):
+            num_envs = 4
+
+        env.scene = _Scene(env.scene)
+        env.sim = SimpleNamespace(device=torch.device("cpu"))
+        env.cfg = SimpleNamespace(domain_randomization=True)  # whole-scene reset passes slice(None)
+        with patch.object(self.parent, "_reset_idx"):
+            env._reset_idx(slice(None))
+        low, high = observations.ODOMETRY_GAIN_RANGE
+        self.assertTrue(bool(((env._odometry_gain >= low) & (env._odometry_gain <= high)).all()))
+        torch.testing.assert_close(env._odometry_offset_m, torch.zeros(4, 2))
+
+        env.cfg = SimpleNamespace(domain_randomization=False)
+        ids = torch.tensor([0, 2])
+        with patch.object(self.parent, "_reset_idx"):
+            env._reset_idx(ids)
+        torch.testing.assert_close(env._odometry_gain[ids], torch.full((2,), observations.DEPLOY_VELOCITY_GAIN))
 
     def test_step_skips_the_legacy_endpoint_speed_integral(self):
         env, _ = self.make_env()

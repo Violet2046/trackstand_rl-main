@@ -157,6 +157,41 @@ LINEAR_VELOCITY_SCALE = 20.0
 # scaling it keeps the 0.5 m task boundary at a comparable magnitude.
 DISPLACEMENT_SCALE = 10.0
 
+# The bike has no velocity sensor and no position sensor. The deployed v3 policy
+# estimates the body-frame velocity from the rear-wheel encoder (rolling radius x
+# wheel speed, gain-corrected, 50 ms low-pass) and dead-reckons the displacement
+# from that velocity and the yaw estimate. v2 is trained on the SAME quantity:
+# a policy trained on simulated ground truth learns a velocity loop the hardware
+# cannot close (MuJoCo replay: ground-truth observation 78.8% timeout, the
+# wheel-odometry estimate 55.9%). Constants match deploy/contracts_v3.py.
+WHEEL_ROLLING_RADIUS_M = 0.0707
+DEPLOY_VELOCITY_GAIN = 0.88
+DEPLOY_VELOCITY_FILTER_TAU_S = 0.05
+MAX_ODOMETRY_SPEED_M_S = 1.0
+# Per-episode randomisation of the odometry gain (DR only): the effective rolling
+# radius, tyre slip and mounting all change the 0.88 measured in the simulator.
+ODOMETRY_GAIN_RANGE = (0.65, 1.1)
+
+
+def _deploy_linear_velocity(env: ManagerBasedRLEnv, ground_truth_b: torch.Tensor) -> torch.Tensor:
+    """Body-frame velocity the bike can actually measure (wheel odometry in v2).
+
+    The v2 env maintains the deployed estimator's state; without it (standalone
+    observation tests) the simulated ground truth is returned unchanged.
+    """
+    velocity = getattr(env, "_odometry_velocity_m_s", None)
+    if velocity is None:
+        return ground_truth_b
+    return torch.stack((velocity, torch.zeros_like(velocity)), dim=-1)
+
+
+def _deploy_displacement(env: ManagerBasedRLEnv, asset) -> torch.Tensor:
+    """Spawn-relative displacement the bike can actually estimate (dead reckoning)."""
+    offset = getattr(env, "_odometry_offset_m", None)
+    if offset is None:
+        return asset.data.root_pos_w[:, :2] - env.scene.env_origins[:, :2]
+    return offset
+
 
 def balance_imu_state_v2(    env: ManagerBasedRLEnv,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
@@ -236,10 +271,9 @@ def _imu_state(
 
     channels = [gravity_b[:, 1:3], ang_vel_b]
     if include_linear_velocity:
-        channels.append(lin_vel_b * LINEAR_VELOCITY_SCALE)
+        channels.append(_deploy_linear_velocity(env, lin_vel_b) * LINEAR_VELOCITY_SCALE)
     if include_displacement:
-        offset = asset.data.root_pos_w[:, :2] - env.scene.env_origins[:, :2]
-        channels.append(offset * DISPLACEMENT_SCALE)
+        channels.append(_deploy_displacement(env, asset) * DISPLACEMENT_SCALE)
     channels.extend(
         (
             steer_pos,

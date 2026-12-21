@@ -20,6 +20,16 @@ CONTROL_DT = 0.02
 DECIMATION = 24
 MAX_STEPS = 1500
 SPAWN_Z = -0.016
+# The bike's only velocity sensor is the rear-wheel encoder. The deployed v3 policy
+# estimates the body-frame velocity from it (rolling radius x wheel speed, gain
+# corrected, 50 ms low-pass) and dead-reckons the spawn displacement from that and
+# the yaw estimate; training sees the same estimator, so neither side gets the
+# simulator's ground-truth velocity. Constants match deploy/contracts_v3.py.
+WHEEL_ROLLING_RADIUS_M = 0.0707
+ODOMETRY_VELOCITY_GAIN = 0.88
+ODOMETRY_FILTER_TAU_S = 0.05
+MAX_ODOMETRY_SPEED_M_S = 1.0
+
 # 45 deg: the human/robot trackstand steering angle (Huang 2012), not the 90 deg
 # servo range that lets the bike rest against a sideways front wheel.
 STEER_POSITION_LIMIT = 0.7854

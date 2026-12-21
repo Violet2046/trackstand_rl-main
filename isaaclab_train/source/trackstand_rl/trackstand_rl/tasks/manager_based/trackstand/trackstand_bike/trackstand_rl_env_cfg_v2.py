@@ -164,10 +164,12 @@ class TrackstandRLRewardsCfgV2(TrackstandRLRewardsCfgV1):
     # first-10-step free spin (the DR roll-rate pulse unloads the tyre for a few steps
     # and a 3.3e-4 kg m^2 wheel saturates instantly). With the clamp at 1.0 that spin
     # costs the same as a 0.1 m/s slip, i.e. nothing to model.
+    # radius 0.0707 m is the wheel mesh radius the tyre rolls on; 0.1028 was the
+    # bounding sphere of the same mesh and overstated every slip by 45%.
     wheel_slip = RewardTermCfg(
         func=balance_wheel_slip_penalty,
         weight=5.0,
-        params={"wheel_radius_m": 0.1028, "speed_limit": 0.10, "max_ratio": 4.0},
+        params={"wheel_radius_m": 0.0707, "speed_limit": 0.10, "max_ratio": 4.0},
     )
     # Measured on the torque policy in MuJoCo: episodes ended with 3.1 rad of NET wheel
     # rotation (the wheel crept forward ~0.3 m while the frame circled inside 0.15 m),

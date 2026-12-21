@@ -68,9 +68,24 @@ It starts down and retains the existing topics and policy interlocks. For the
 v2 launch, use `use_rc:=false` and run the manual node in another terminal.
 See [manual control instructions](docs/MANUAL_KICKSTAND.md).
 
+## Parallel v3 deployment (16 channels, torque)
+
+Use `ros2 launch trackstand_deploy trackstand_v3.launch.py` after rebuilding to
+select **model_20449** (torque run 2026-12-02_22-39-22_torque45_e),
+`policy_controller_v3` and `motor_mit_io_v3`. V3 feeds the **sixteen**
+observations the trained v2 policy actually consumes: v1's eleven plus
+body-frame linear velocity (×20), spawn-relative displacement (×10) and
+heading. Three of those are estimated on the bike — heading from the IMU
+quaternion yaw, velocity from rear-wheel odometry (rolling radius 0.0707 m,
+gain 0.88, 50 ms low-pass, ±1 m/s clip, lateral 0) and displacement by dead
+reckoning. The rear action is a normalised **torque** (×6.28 N·m, no velocity
+PI) and the steering envelope is the 45° training limit, not v1's 90°. It uses
+`/trackstand/motor_command_v3` and verifies v3 backend readiness. Run only one
+policy/backend. See [v3 contract, estimator validation and limits](docs/V3_DEPLOYMENT.md).
+
 ## Observation contract
 
-The exact order is:
+The v1/v2 eleven-channel order is (v3 appends five more; see above):
 
 ```text
 [gravity_y, gravity_z, gyro_x, gyro_y, gyro_z,

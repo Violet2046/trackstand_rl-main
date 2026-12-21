@@ -86,6 +86,9 @@ class BikeBalanceEnv:
         self.physics_dt, self.decimation = c.physics_timing(physics_hz)
         self._physics_steps = 0
         self._drive_cmd = self._drive_torque = self._previous_rear_position = 0.0
+        self._odometry_velocity_m_s = 0.0
+        self._odometry_offset_m = np.zeros(2)
+        self.odometry_gain = c.ODOMETRY_VELOCITY_GAIN
         if model is not None:
             self.model = copy.copy(model)
         elif scene_xml is not None:
@@ -255,6 +258,8 @@ class BikeBalanceEnv:
         self._steer_cmd = float(np.clip(d.qpos[self._steer_qadr], -c.STEER_POSITION_LIMIT, c.STEER_POSITION_LIMIT))
         self.wheel_net_angle = 0.
         self._previous_rear_position = float(d.qpos[self._rear_qadr])
+        self._odometry_velocity_m_s = 0.0
+        self._odometry_offset_m = np.zeros(2)
         self._drive_cmd = self._drive_torque = 0.0
         self._physics_steps = 0
         self.raw_action[:], self._prev_action[:] = 0., 0.
@@ -321,10 +326,12 @@ class BikeBalanceEnv:
         gravity = rotation.T @ np.array([0., 0., -1.])
         steer = d.qpos[self._steer_qadr]
         omega = d.qvel[self._base_qveladr+3:self._base_qveladr+6]
-        # Body-frame linear velocity: without it translation is unobservable and the
-        # policy walks into the drift reset at a constant speed (13-channel contract).
-        lin_vel = 20.0 * (rotation.T @ d.qvel[self._base_qveladr:self._base_qveladr+3])
-        offset = 10.0 * (d.qpos[self._base_qposadr:self._base_qposadr+2] - self._spawn_pos)
+        # Body-frame linear velocity and spawn displacement as the BIKE estimates
+        # them: rear-wheel odometry plus the yaw estimate, identical to the deployed
+        # v3 estimator. Feeding the simulator's ground truth here would train and
+        # evaluate a velocity loop the hardware cannot close.
+        lin_vel = 20.0 * np.array([self._odometry_velocity_m_s, 0.0])
+        offset = 10.0 * self._odometry_offset_m.copy()
         # Heading vs the post-reset heading, wrapped to [-pi, pi], from integrating the
         # GYRO (world-Z rate) exactly as the bike must: no absolute heading sensor.
         heading = self._integrated_heading()
@@ -396,6 +403,7 @@ class BikeBalanceEnv:
         # mj_step integrates qpos/qvel but leaves some derived kinematics at
         # the previous boundary; refresh rendering/contact diagnostics only.
         mujoco.mj_forward(m, d)
+        self._integrate_odometry()
         self._step += 1
         self._done = self._check_terminations()
         self._compute_reward()
@@ -403,6 +411,24 @@ class BikeBalanceEnv:
         # like Isaac, not consume an extra terminal white-noise draw first.
         observation = self.observe() if observe_terminal or not self._done else np.zeros(c.OBS_DIM, dtype=np.float32)
         return observation, self._done
+
+    def _integrate_odometry(self):
+        """Policy-rate wheel odometry: filter the rear-wheel speed, dead-reckon XY.
+
+        Mirrors deploy/contracts_v3.V3ObservationEstimator: the bike samples the
+        encoder every 20 ms policy step, so the first-order filter uses that step.
+        """
+        dt = self.CTRL_DT
+        raw = float(np.clip(self.odometry_gain * c.WHEEL_ROLLING_RADIUS_M * self.data.qvel[self._rear_dof],
+                            -c.MAX_ODOMETRY_SPEED_M_S, c.MAX_ODOMETRY_SPEED_M_S))
+        alpha = dt / (c.ODOMETRY_FILTER_TAU_S + dt)
+        previous = self._odometry_velocity_m_s
+        self._odometry_velocity_m_s = previous + alpha * (raw - previous)
+        midpoint = 0.5 * (self._odometry_velocity_m_s + previous)
+        heading = self._integrated_heading()
+        self._odometry_offset_m = self._odometry_offset_m + np.array(
+            [np.cos(heading) * midpoint, np.sin(heading) * midpoint]
+        ) * dt
 
     def _compute_reward(self):
         gravity_y = (_rot_matrix(self._base_quat()).T @ np.array([0., 0., -1.]))[1]

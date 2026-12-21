@@ -198,7 +198,7 @@ def balance_yaw_band(
 
 def balance_wheel_slip_penalty(
     env: ManagerBasedRLEnv,
-    wheel_radius_m: float = 0.1028,
+    wheel_radius_m: float = 0.0707,
     speed_limit: float = 0.10,
     max_ratio: float = 1.0,
     drive_joint_name: str = "rear_wheel_joint",

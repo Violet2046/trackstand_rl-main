@@ -49,6 +49,9 @@ class PolicyController(Node):
     command_topic = "/trackstand/motor_command"
     observation_label = "trackstand_v1:"
     action_scaler = staticmethod(scale_policy_action)
+    steering_action_scale_rad = STEERING_ACTION_SCALE_RAD
+    observation_names = OBSERVATION_NAMES
+    observation_size = OBSERVATION_SIZE
 
     def __init__(self) -> None:
         super().__init__(self.node_name)
@@ -58,7 +61,7 @@ class PolicyController(Node):
         defaults = {
             "model_path": default_model, "model_sha256": self.model_sha256, "policy_rate_hz": POLICY_RATE_HZ,
             "imu_timeout_s": 0.06, "motor_timeout_s": 0.06, "rc_timeout_s": 0.15,
-            "max_roll_rad": FALL_ANGLE_RAD, "max_steering_target_rad": STEERING_ACTION_SCALE_RAD,
+            "max_roll_rad": FALL_ANGLE_RAD, "max_steering_target_rad": self.steering_action_scale_rad,
             "max_steering_start_rad": math.radians(5.0),
         }
         for name, default in defaults.items():
@@ -83,10 +86,13 @@ class PolicyController(Node):
             ))
             or min(self._imu_timeout_s, self._motor_timeout_s, self._rc_timeout_s) <= 0.0
             or not 0.0 < self._max_roll_rad < math.pi / 2
-            or not 0.0 < self._max_steering_start_rad < STEERING_ACTION_SCALE_RAD
-            or self._max_steering_target_rad != STEERING_ACTION_SCALE_RAD
+            or not 0.0 < self._max_steering_start_rad < self.steering_action_scale_rad
+            or self._max_steering_target_rad != self.steering_action_scale_rad
         ):
-            raise ValueError(f"invalid policy timeouts/safety limits; {self.task_name} steering limit must be 1.57 rad")
+            raise ValueError(
+                f"invalid policy timeouts/safety limits; "
+                f"{self.task_name} steering limit must be {self.steering_action_scale_rad} rad"
+            )
         self._model_path = model_path
         self._model_sha256 = str(self.get_parameter("model_sha256").value)
         if self._sha256(model_path) != self._model_sha256:
@@ -102,9 +108,9 @@ class PolicyController(Node):
         self._motor_fault = False
         self._state_machine = BalanceStateMachine()
         self._last_kickstand_command: str | None = None
-        self._last_observation = np.zeros(OBSERVATION_SIZE, dtype=np.float32)
+        self._last_observation = np.zeros(self.observation_size, dtype=np.float32)
         self._last_raw_action = np.zeros(2, dtype=np.float32)
-        self._steering_limiter = SteeringTargetLimiter()
+        self._steering_limiter = SteeringTargetLimiter(limit_rad=self.steering_action_scale_rad)
         self._rear_episode_zero_rad: float | None = None
         self._episode_index = 0
         self._policy_sequence = 0
@@ -151,7 +157,7 @@ class PolicyController(Node):
         self._publish_motor_command(False, 0.0, 0.0)
         self.get_logger().info(
             f"Loaded {self.task_name} {os.path.basename(model_path)} ({self._model_sha256[:12]}...), "
-            "11 observations, Beta means, policy/target slew=50 Hz; starts disabled"
+            f"{self.observation_size} observations, Beta means, policy/target slew=50 Hz; starts disabled"
         )
 
     @staticmethod
@@ -307,12 +313,7 @@ class PolicyController(Node):
             try:
                 started = time.monotonic()
                 try:
-                    observation = build_observation(
-                        self._world_from_bike, self._body_rate_rad_s,
-                        steering_position_rad=self._motor_state[0],
-                        rear_wheel_position_rad=self._motor_state[1] - self._rear_episode_zero_rad,
-                        steering_velocity_rad_s=self._motor_state[2], rear_wheel_velocity_rad_s=self._motor_state[3],
-                    )
+                    observation = self._build_observation()
                 finally:
                     observation_ms = (time.monotonic() - started) * 1000.0
                 started = time.monotonic()
@@ -344,7 +345,8 @@ class PolicyController(Node):
             self._publish_motor_command(True, steering_target, drive_target)
             message = Float32MultiArray(data=observation.tolist())
             message.layout.dim = [MultiArrayDimension(
-                label=self.observation_label + ",".join(OBSERVATION_NAMES), size=OBSERVATION_SIZE, stride=OBSERVATION_SIZE,
+                label=self.observation_label + ",".join(self.observation_names), size=self.observation_size,
+                stride=self.observation_size,
             )]
             self._observation_publisher.publish(message)
             self._action_publisher.publish(Float32MultiArray(data=raw_action.tolist()))
@@ -376,6 +378,19 @@ class PolicyController(Node):
                 self._policy_event_publisher.publish(event)
                 self._last_policy_event_state = event_state
 
+    def _build_observation(self) -> np.ndarray:
+        """v1's 11 channels from the calibrated IMU and signed encoder measurements."""
+        assert self._world_from_bike is not None
+        assert self._body_rate_rad_s is not None
+        assert self._motor_state is not None
+        assert self._rear_episode_zero_rad is not None
+        return build_observation(
+            self._world_from_bike, self._body_rate_rad_s,
+            steering_position_rad=self._motor_state[0],
+            rear_wheel_position_rad=self._motor_state[1] - self._rear_episode_zero_rad,
+            steering_velocity_rad_s=self._motor_state[2], rear_wheel_velocity_rad_s=self._motor_state[3],
+        )
+
     def _publish_motor_command(self, enable: bool, steering_target: float, drive_target: float) -> None:
         message = Float64MultiArray()
         message.data = [1.0 if enable else 0.0, float(steering_target), float(drive_target)]
@@ -405,7 +420,7 @@ class PolicyController(Node):
                 "task": self.task_name,
                 "model": os.path.basename(self._model_path),
                 "model_sha256": self._model_sha256,
-                "observation_names": OBSERVATION_NAMES,
+                "observation_names": self.observation_names,
                 "episode": self._episode_index,
                 "rear_episode_zero_rad": self._rear_episode_zero_rad,
                 "held_steering_target_rad": self._steering_limiter.target_rad,

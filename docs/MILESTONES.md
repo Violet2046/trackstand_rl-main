@@ -100,3 +100,28 @@ wheel free-spins to its 61.6 rad/s limit. MuJoCo ejects the pre-penetrated spawn
 (`v_z +0.53 m/s` after one step) where PhysX resolves the same penetration inside its
 solver. With the DR roll/roll-rate pulse forced to zero the same policy reaches 96.9%.
 Details, ruled-out hypotheses and the two remaining options: `docs/TORQUE_DRIVE_2026-12-03.md`.
+
+
+## 2026-12-21 — v3 16-channel deploy path, odometry observation in training
+
+The bike can measure eleven of the sixteen channels the torque policy observes.
+Added (branch `feature/torque-drive`):
+`policy_controller_v3` / `motor_mit_io_v3` / `contracts_v3.py` /
+`params_v3.yaml` / `trackstand_v3.launch.py` plus the `model_20449` ONNX
+contract; the missing five channels are estimated (IMU yaw heading, rear-wheel
+odometry 0.88*0.0707*w with a 50 ms low-pass, dead-reckoned displacement).
+
+Training and the MuJoCo mirror now feed that same estimate instead of ground
+truth (per-episode gain DR 0.65-1.1), and the slip reward uses the 0.0707 m
+rolling radius instead of the 0.1028 m bounding sphere.
+
+| observation fed to `model_20449` (MuJoCo, DR on) | timeout |
+| --- | --- |
+| ground truth | 78.8% |
+| v3 estimator, delay 0 | 26.9% |
+| v3 estimator, delay 5-20 | 11.5% |
+| v3 estimator, delay 20 | 0.2% |
+
+The retrain (warm-start from `torque45_e/model_20449`, `--dr`) is pending CUDA
+availability; the 99% real-bike goal depends on it. Details:
+`deploy/docs/V3_DEPLOYMENT.md`, `docs/CHANGES_2026-12-01.md`.

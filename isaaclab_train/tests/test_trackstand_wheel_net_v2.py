@@ -36,8 +36,18 @@ class TestWheelNetV2(unittest.TestCase):
         data = SimpleNamespace(root_quat_w=SimpleNamespace(torch=torch.tensor([[1., 0., 0., 0.]]).repeat(4, 1)),
                                root_link_ang_vel_w=SimpleNamespace(torch=torch.zeros(4, 3)))
         env._heading_est = torch.zeros(4)
-        env.scene = {"robot": SimpleNamespace(root_view=SimpleNamespace(get_dof_positions=lambda: position),
-                                              data=data)}
+        # The same POST_PHYSICS_STEP callback also runs the deploy odometry estimator.
+        env.decimation = 24
+        env.cfg = SimpleNamespace(sim=SimpleNamespace(dt=1.0 / 1200.0), decimation=24)
+        env._odometry_tick = 0
+        env._odometry_velocity_m_s = torch.zeros(4)
+        env._odometry_offset_m = torch.zeros(4, 2)
+        env._odometry_gain = torch.full((4,), 0.88)
+        env.scene = {"robot": SimpleNamespace(
+            root_view=SimpleNamespace(get_dof_positions=lambda: position,
+                                      get_dof_velocities=lambda: torch.zeros(4, 2)),
+            data=data,
+        )}
         env._wheel_net_tracker = self.Tracker(position[:, 0])
         env.wheel_net_angle = env._wheel_net_tracker.angle_rad
         env.spawn_yaw = torch.tensor([.1, .2, .3, .4])
@@ -119,6 +129,32 @@ class TestWheelNetV2(unittest.TestCase):
         env._update_wheel_net(.0025)
         torch.testing.assert_close(env.wheel_net_angle, torch.full((4,), .2))
         self.assertIs(env.wheel_net_angle, env._wheel_net_tracker.angle_rad)
+
+    def test_odometry_filter_and_dead_reckoning_match_the_deploy_estimator(self):
+        torch = self.torch
+        observations = importlib.import_module(f"{PACKAGE}.mdp.stationary.observations")
+        env = SimpleNamespace(
+            decimation=24, step_dt=24 / 1200.0, _odometry_tick=0,
+            _odometry_gain=torch.full((2,), observations.DEPLOY_VELOCITY_GAIN),
+            _odometry_velocity_m_s=torch.zeros(2), _odometry_offset_m=torch.zeros(2, 2),
+            _heading_est=torch.zeros(2), _drive_velocity=lambda: torch.tensor([10.0, 0.0]),
+        )
+
+        for _ in range(env.decimation):  # one policy interval
+            self.Env._integrate_odometry(env)
+
+        target = observations.DEPLOY_VELOCITY_GAIN * observations.WHEEL_ROLLING_RADIUS_M * 10.0
+        alpha = env.step_dt / (observations.DEPLOY_VELOCITY_FILTER_TAU_S + env.step_dt)
+        self.assertAlmostEqual(float(env._odometry_velocity_m_s[0]), alpha * target, places=6)
+        self.assertAlmostEqual(float(env._odometry_velocity_m_s[1]), 0.0, places=9)
+        # Dead reckoning uses the trapezoid of the filtered speed at the yaw estimate.
+        self.assertAlmostEqual(float(env._odometry_offset_m[0, 0]), 0.5 * alpha * target * env.step_dt, places=7)
+        self.assertAlmostEqual(float(env._odometry_offset_m[0, 1]), 0.0, places=9)
+
+        for _ in range(env.decimation * 40):
+            self.Env._integrate_odometry(env)
+        self.assertAlmostEqual(float(env._odometry_velocity_m_s[0]), target, delta=target * 0.05)
+        self.assertGreater(float(env._odometry_offset_m[0, 0]), 0.0)
 
     def test_step_skips_the_legacy_endpoint_speed_integral(self):
         env, _ = self.make_env()

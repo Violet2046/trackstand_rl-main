@@ -45,16 +45,17 @@ class SteeringTargetLimiter:
     """Advance once per policy action, then hold during all motor transmissions."""
 
     target_rad: float = 0.0
+    limit_rad: float = STEERING_ACTION_SCALE_RAD
 
     def reset(self, measured_position_rad: float) -> None:
         if not math.isfinite(measured_position_rad):
             raise ValueError("steering reset position must be finite")
-        self.target_rad = float(np.clip(measured_position_rad, -STEERING_ACTION_SCALE_RAD, STEERING_ACTION_SCALE_RAD))
+        self.target_rad = float(np.clip(measured_position_rad, -self.limit_rad, self.limit_rad))
 
     def update(self, requested_position_rad: float) -> float:
         if not math.isfinite(requested_position_rad):
             raise ValueError("steering target must be finite")
-        bounded = float(np.clip(requested_position_rad, -STEERING_ACTION_SCALE_RAD, STEERING_ACTION_SCALE_RAD))
+        bounded = float(np.clip(requested_position_rad, -self.limit_rad, self.limit_rad))
         max_step = STEERING_VELOCITY_LIMIT_RAD_S * POLICY_DT_S
         self.target_rad += float(np.clip(bounded - self.target_rad, -max_step, max_step))
         return self.target_rad

@@ -126,6 +126,21 @@ class TestNumericsV2(unittest.TestCase):
         torch.testing.assert_close(obs[0, 15], torch.tensor(0.0))
         self.assertEqual(tuple(self.observations.balance_imu_state_v1(env).shape), (1, 11))
 
+    def test_v2_observation_reports_the_odometry_estimate_not_the_truth(self):
+        # The bike has no velocity or position sensor: when the env maintains the
+        # deployed estimator's state, those channels must come from it.
+        torch = self.torch
+        env, quat = self.make_observation_env()
+        env.scene["robot"].data.root_link_lin_vel_w = SimpleNamespace(torch=torch.tensor([[0.3, -0.4, 0.0]]))
+        env.scene["robot"].data.root_pos_w = torch.tensor([[1.2, 1.5, 0.0]])
+        env._odometry_velocity_m_s = torch.tensor([0.05])
+        env._odometry_offset_m = torch.tensor([[0.01, -0.02]])
+
+        obs = self.observations.balance_imu_state_v2(env)
+
+        torch.testing.assert_close(obs[0, 5:7], torch.tensor([1.0, 0.0]))
+        torch.testing.assert_close(obs[0, 7:9], torch.tensor([0.1, -0.2]))
+
     def test_physics_rate_heading_step_uses_the_euler_yaw_rate(self):
         torch = self.torch
         # Rolled 20 deg, level pitch: psi_dot = (q sin(roll) + r cos(roll)).
@@ -452,7 +467,7 @@ class TestNumericsV2(unittest.TestCase):
         self.assertIs(cfgs[2].rewards.wheel_slip.func, self.rewards.balance_wheel_slip_penalty)
         self.assertEqual(cfgs[2].rewards.wheel_slip.weight, 5.0)
         self.assertEqual(cfgs[2].rewards.wheel_slip.params,
-                         {"wheel_radius_m": 0.1028, "speed_limit": 0.10, "max_ratio": 4.0})
+                         {"wheel_radius_m": 0.0707, "speed_limit": 0.10, "max_ratio": 4.0})
         # The wheel_net termination is a cliff with no gradient; the dense penalty must
         # share its limit so both agree about where death is.
         self.assertIs(cfgs[2].rewards.wheel_net_penalty.func, self.rewards.balance_wheel_net_angle_penalty)
@@ -490,10 +505,10 @@ class TestNumericsV2(unittest.TestCase):
 
     def test_wheel_slip_penalty_charges_spin_but_not_rolling(self):
         torch = self.torch
-        radius, limit = 0.1028, 0.10
-        # 2 rad/s at r=0.1028 is 0.2056 m/s of surface speed.
+        radius, limit = 0.0707, 0.10
+        # 2 rad/s at the rolling radius is 0.1414 m/s of surface speed.
         wheel_vel = torch.tensor([[2.0], [2.0], [2.0], [-0.05 / radius]])
-        travel = torch.tensor([[0.2056], [0.0], [-0.2056], [-0.05]])
+        travel = torch.tensor([[2.0 * radius], [0.0], [-2.0 * radius], [-0.05]])
         asset = SimpleNamespace(
             data=SimpleNamespace(joint_vel=wheel_vel, root_lin_vel_b=torch.cat([travel, torch.zeros(4, 2)], dim=-1)),
             find_joints=lambda _: ([0], None),

@@ -11,7 +11,7 @@ import pytest
 from trackstand_deploy import contracts_v3 as v3
 
 MODELS = Path(__file__).parents[1] / "models"
-BUNDLED_MODEL = MODELS / "trackstand_rl_v2_rsl_2026-12-02_22-39-22_model_20449.onnx"
+BUNDLED_MODEL = MODELS / "trackstand_rl_v2_rsl_2026-12-22_02-29-53_odom45_b_model_21447.onnx"
 
 
 def identity_quat():

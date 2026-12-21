@@ -71,8 +71,9 @@ See [manual control instructions](docs/MANUAL_KICKSTAND.md).
 ## Parallel v3 deployment (16 channels, torque)
 
 Use `ros2 launch trackstand_deploy trackstand_v3.launch.py` after rebuilding to
-select **model_20449** (torque run 2026-12-02_22-39-22_torque45_e),
-`policy_controller_v3` and `motor_mit_io_v3`. V3 feeds the **sixteen**
+select **model_21447** (DR run 2026-12-22_02-29-53_odom45_b, trained on the
+odometry observation the bike can build), `policy_controller_v3` and
+`motor_mit_io_v3`. V3 feeds the **sixteen**
 observations the trained v2 policy actually consumes: v1's eleven plus
 body-frame linear velocity (×20), spawn-relative displacement (×10) and
 heading. Three of those are estimated on the bike — heading from the IMU

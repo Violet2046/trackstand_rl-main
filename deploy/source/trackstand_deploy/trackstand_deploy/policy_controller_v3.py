@@ -17,8 +17,8 @@ from .contracts_v3 import (
 from .policy import OnnxPolicy
 from .policy_controller import PolicyController
 
-MODEL_FILENAME = "trackstand_rl_v2_rsl_2026-12-02_22-39-22_model_20449.onnx"
-MODEL_SHA256 = "77fc1abfdc6fd7622a35899610709d5cacb431ee6726b58b474e442b2f1de62c"
+MODEL_FILENAME = "trackstand_rl_v2_rsl_2026-12-22_02-29-53_odom45_b_model_21447.onnx"
+MODEL_SHA256 = "f7771013999bc6ffc32ff7110aff9c5aba9512ab591ce2e0cd1ed98e4c75bf78"
 
 
 class PolicyControllerV3(PolicyController):

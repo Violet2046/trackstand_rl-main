@@ -14,16 +14,24 @@ the rear-wheel encoder; everything else is the existing v1 sensor path.
 
 ## Policy and command contract
 
-The packaged policy is **model_20449**, DR-trained torque run
-**2026-12-02_22-39-22_torque45_e**. ONNX SHA256:
-`77fc1abfdc6fd7622a35899610709d5cacb431ee6726b58b474e442b2f1de62c`.
+The packaged policy is **model_21447**, DR-trained run
+**2026-12-22_02-29-53_odom45_b** (fine-tuned from `torque45_e/model_20449`
+through `odom45_a`). It is the first policy trained on the observation the bike
+can actually build: `lin_vel`/`offset` come from the wheel-odometry estimator
+and the per-episode DR gain 0.65-1.1, not from simulator ground truth. ONNX
+SHA256: `f7771013999bc6ffc32ff7110aff9c5aba9512ab591ce2e0cd1ed98e4c75bf78`.
 The ONNX stores its weights in a sidecar
-`trackstand_rl_v2_rsl_2026-12-02_22-39-22_model_20449.onnx.data`; **both files
-must stay together** (the `models/*` install glob copies both, as it already
-does for `..._41050.onnx`). The adjacent `.contract.json` is required; startup
-checks task, torque action meaning, the ordered 16 observations, the training
-scales and the model checksum. An 11-input v1/v2 policy is rejected, not
-silently accepted.
+`trackstand_rl_v2_rsl_2026-12-22_02-29-53_odom45_b_model_21447.onnx.data`;
+**both files must stay together** (the `models/*` install glob copies both, as
+it already does for `..._41050.onnx`). The adjacent `.contract.json` is
+required; startup checks task, torque action meaning, the ordered 16
+observations, the training scales and the model checksum. An 11-input v1/v2
+policy is rejected, not silently accepted.
+
+The earlier packaged `model_20449` (`torque45_e`) was trained on the simulator's
+ground-truth velocity and is therefore **not** deployable on this contract: fed
+the odometry estimate it drops to 11.5% timeout in the mirror. It has been
+replaced.
 
 Observations, in order, with the scale applied before the network:
 
@@ -90,15 +98,34 @@ instead of publishing a fabricated observation.
 
 ## Validation and what it does *not* establish
 
-All numbers below are MuJoCo closed loop with this same policy
-(`model_20449`), 32 or 64 envs × 1500 steps, seed 42, unless stated:
+Retrained policy `odom45_b/model_21447` (the packaged one):
 
-| observation fed to the policy | timeout rate |
+| engine / setting | result |
 | --- | --- |
-| simulator ground truth (what the policy was trained on) | 78.8% |
+| Isaac deterministic, 64 envs x 1500 steps, seed 42, `--dr` | **98.4%** timeout, roll RMS 1.78 deg, drift mean/max 0.098/0.410 m, yaw mean/max 6.6/27.7 deg |
+| MuJoCo, 4 seeds x 64 envs, `--dr` | **88.5%** pooled (232/262): 89.4 / 87.7 / 89.1 / 88.1% |
+| MuJoCo, DR on but the reset roll/roll-rate pulse zeroed, 32 envs, seed 42 | **100%** (32/32) |
+
+The MuJoCo failures are dominated by the reset transient, not by the policy:
+the mirror rolls the spawned bike about the root origin, which pushes the tyres
+up to 5 mm into the floor at a 5 deg DR roll (and lifts them clear of it at a
+negative roll, where the bike starts with no contact at all). MuJoCo's contact
+solver answers that overlap with a depenetration impulse that unloads the rear
+tyre for a few steps, and the 3.3e-4 kg m^2 wheel free-spins to its 61.6 rad/s
+limit. The same roll pulse costs nothing in Isaac. An explicit "tyres exactly on
+the floor" spawn is worse (47.6%), because a zero-distance contact carries no
+normal force at all, so the mirror is left as it is and both numbers are
+reported.
+
+Why the previous packaged policy could not be deployed (same mirror, 32 or 64
+envs x 1500 steps, seed 42, `model_20449`, trained on ground-truth velocity):
+
+| observation fed to `model_20449` | timeout rate |
+| --- | --- |
+| simulator ground truth (what it was trained on) | 78.8% |
 | heading estimated, velocity/offset ground truth | 78.1% |
-| velocity from raw `ω·0.1028`, no filter | 4.6% |
-| velocity from raw `ω·0.1028`, 50 ms / 100 ms low-pass | 55.9% / 41.5% |
+| velocity from raw `w*0.1028`, no filter | 4.6% |
+| velocity from raw `w*0.1028`, 50 ms / 100 ms low-pass | 55.9% / 41.5% |
 | `lin_vel` zeroed / `offset` zeroed only | 0.1% / 25.5% |
 | the v3 estimator exactly as deployed, default DR | 11.5% |
 
@@ -107,35 +134,12 @@ the whole problem: a policy trained on ground-truth velocity closes a loop the
 bike cannot close with a slipping rear wheel. The measured wheel surface speed
 correlates 0.91 with the true body velocity (least-squares slope 0.88, residual
 RMS 0.024 m/s against an RMS velocity of 0.058 m/s), but free-spin transients
-reach 2.4 m/s while the frame moves at 0.1 m/s.
-
-Estimator sweep with the same policy (DR on unless stated, 32 envs x 1500 steps,
-seed 42; delay is the DR observation-delay window, `gain` multiplies the wheel
-speed, `tau` is the velocity low-pass):
-
-| odometry settings | timeout | episodes | mean length |
-| --- | --- | --- | --- |
-| DR off, delay 0, gain 0.88, tau 0.05 | 100% | 32 | 1500 steps |
-| DR on, delay 0, gain 0.88, tau 0.05 | 26.9% | 52 | 479 steps |
-| DR on, delay 5-20 (default), gain 0.88, tau 0.05 | 11.5% | 78 | 287 steps |
-| DR on, delay 0, gain 1.0, tau 0.05 | 41.0% | 39 | 641 steps |
-| DR on, delay 5-20, gain 1.0, tau 0.05 | 15.4% | 65 | 315 steps |
-| DR on, delay 0, gain 1.0, tau 0 (no filter) | 5.0% | 140 | 234 steps |
-| DR on, delay 5-20, gain 1.0, tau 0 (no filter) | 11.0% | 73 | 222 steps |
-| DR on, delay 20, gain 0.88, tau 0.05 | 0.2% | 437 | 488 steps |
-
-The dominant failures are `wheel_net` (the rear axle target) and `drifted`, not
-falls: the policy is chasing a velocity it cannot see.
-
-The estimator is therefore **in the training loop now**: the v2 environment
-integrates the same filter and dead reckoning at 50 Hz with the same constants,
-reports that instead of ground truth for `lin_vel`/`offset`, and
-randomises the odometry gain per episode over 0.65-1.1 when domain
-randomisation is on. The current packaged policy predates that change: it was
-trained on ground truth, so on the real bike it must be expected to behave like
-the "estimator" row, not the 78.8% row, until it is retrained and re-exported.
-`V3_DEPLOYMENT` is the contract the retrain will be exported into; the ONNX
-sidecar records which checkpoint and config it came from.
+reach 2.4 m/s while the frame moves at 0.1 m/s. The estimator is therefore in
+the training loop: the v2 environment integrates the same filter and dead
+reckoning at 50 Hz with the same constants, reports that instead of ground truth
+for `lin_vel`/`offset`, and randomises the odometry gain per episode over
+0.65-1.1 when domain randomisation is on. The ONNX sidecar records which
+checkpoint and config the packaged policy came from.
 
 Other limits of the estimate, unchanged by the retrain:
 

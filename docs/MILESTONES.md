@@ -125,3 +125,21 @@ rolling radius instead of the 0.1028 m bounding sphere.
 The retrain (warm-start from `torque45_e/model_20449`, `--dr`) is pending CUDA
 availability; the 99% real-bike goal depends on it. Details:
 `deploy/docs/V3_DEPLOYMENT.md`, `docs/CHANGES_2026-12-01.md`.
+
+## 2026-12-22 — odom45_a/b/c: deploy-realistic observation, MuJoCo 78.1% -> 88.5%
+
+The v2 policy now trains on the observation the bike can build (wheel-odometry
+`lin_vel`/`offset`, heading from the IMU quaternion yaw) instead of simulator
+ground truth. Three fine-tune stages:
+
+| run | Isaac deterministic | MuJoCo pooled (4 x 64, DR) |
+| --- | --- | --- |
+| `odom45_a/model_21048` | 98.4% | 77.3% (211/273) |
+| **`odom45_b/model_21447`** | **98.4%** | **88.5%** (232/262) |
+| `odom45_c/model_21846` | 98.4% | 86.5% (225/260) |
+
+`odom45_b/model_21447` is exported into the v3 deploy package and replaces
+`model_20449` (11.5% on the deploy observation). The remaining MuJoCo deaths are
+the reset roll/depenetration transient: with the DR roll pulse zeroed the same
+policy is 100% (32/32). The 95% sim2sim target is not met yet. Details:
+`deploy/docs/V3_DEPLOYMENT.md`, `docs/CHANGES_2026-12-01.md`.

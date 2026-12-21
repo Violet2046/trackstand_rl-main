@@ -8,7 +8,7 @@ import yaml
 
 
 PACKAGE = Path(__file__).parents[1]
-MODEL = "trackstand_rl_v2_rsl_2026-12-02_22-39-22_model_20449.onnx"
+MODEL = "trackstand_rl_v2_rsl_2026-12-22_02-29-53_odom45_b_model_21447.onnx"
 SIDECAR = MODEL.replace(".onnx", ".contract.json")
 # The v3 contract changes exactly these two values relative to the v1 config.
 EXPECTED_CHANGES = {

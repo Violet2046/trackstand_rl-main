@@ -49,3 +49,13 @@ rosbags/
 # Downloaded documentation tool and reproducible HTML output.
 /doorstop/
 /docs/deployment_validation/html/
+
+# ROS 2 / colcon trees inside the course materials: build, log and install output is
+# regenerated on every build and the logs are machine-specific. They stay on disk.
+tsinghua_bike_project/**/build/
+tsinghua_bike_project/**/log/
+tsinghua_bike_project/**/install/
+
+# macOS / editor metadata
+.DS_Store
+Thumbs.db
